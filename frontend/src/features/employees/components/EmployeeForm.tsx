@@ -20,6 +20,7 @@ import {
   validateEmployee,
   type EmployeeValues,
 } from '../validation';
+import { orgOptions } from '../org-options';
 import type { GrantedAccess } from './AccessDialog';
 
 interface EmployeeFormProps {
@@ -40,13 +41,21 @@ const toValues = (employee: Employee | null, departments: Department[], shifts: 
   email: '',
 });
 
+const orgOf = (departments: Department[], departmentId: string) => {
+  const department = departments.find((item) => String(item.department_id) === departmentId);
+  return { company: department?.company_id ? String(department.company_id) : '', branch: department ? String(department.branch_id) : '' };
+};
+
 export function EmployeeForm({ employee, departments, shifts, onClose, onSaved }: EmployeeFormProps) {
   const [initial] = useState(() => toValues(employee, departments, shifts));
   const [form, setForm] = useState<EmployeeValues>(initial);
   const [editing, setEditing] = useState(!employee);
   const [submitted, setSubmitted] = useState(false);
+  const [companyId, setCompanyId] = useState(() => orgOf(departments, initial.department_id).company);
+  const [branchId, setBranchId] = useState(() => orgOf(departments, initial.department_id).branch);
   const { submitting, error, submit } = useFormSubmit();
 
+  const options = orgOptions(departments, companyId, branchId, initial.department_id);
   const today = todayIso();
   const errors = submitted ? validateEmployee(form, today) : {};
   const changed = (Object.keys(form) as (keyof EmployeeValues)[]).some((field) => form[field] !== initial[field]);
@@ -56,6 +65,31 @@ export function EmployeeForm({ employee, departments, shifts, onClose, onSaved }
   }, [employee, editing]);
 
   const setField = (field: keyof EmployeeValues, value: string) => setForm((prev) => ({ ...prev, [field]: value }));
+
+  const pickCompany = (company: string) => {
+    setCompanyId(company);
+    const belongs = (department: Department | undefined) => !company || String(department?.company_id) === company;
+    const current = departments.find((department) => String(department.department_id) === form.department_id);
+    if (!belongs(departments.find((department) => String(department.branch_id) === branchId))) setBranchId('');
+    if (!belongs(current)) setField('department_id', '');
+  };
+
+  const pickBranch = (branch: string) => {
+    setBranchId(branch);
+    const inBranch = departments.find((department) => String(department.branch_id) === branch);
+    if (inBranch) setCompanyId(String(inBranch.company_id));
+    const current = departments.find((department) => String(department.department_id) === form.department_id);
+    if (branch && String(current?.branch_id) !== branch) setField('department_id', '');
+  };
+
+  const pickDepartment = (department: string) => {
+    setField('department_id', department);
+    const picked = departments.find((item) => String(item.department_id) === department);
+    if (picked) {
+      setCompanyId(String(picked.company_id));
+      setBranchId(String(picked.branch_id));
+    }
+  };
 
   const validate = () => {
     setSubmitted(true);
@@ -124,12 +158,32 @@ export function EmployeeForm({ employee, departments, shifts, onClose, onSaved }
         maxLength={NUMBER_LENGTH}
         error={errors.employee_number}
       />
+      <FormField label="Empresa" htmlFor="f-company">
+        <SearchSelect
+          id="f-company"
+          options={options.companies}
+          value={companyId}
+          onChange={pickCompany}
+          placeholder="Busca una empresa..."
+          fullWidth
+        />
+      </FormField>
+      <FormField label="Sede" htmlFor="f-branch">
+        <SearchSelect
+          id="f-branch"
+          options={options.branches}
+          value={branchId}
+          onChange={pickBranch}
+          placeholder="Busca una sede..."
+          fullWidth
+        />
+      </FormField>
       <FormField label="Departamento" htmlFor="f-department" error={errors.department_id}>
         <SearchSelect
           id="f-department"
-          options={departments.map((department) => ({ value: String(department.department_id), label: department.department_name }))}
+          options={options.departments}
           value={form.department_id}
-          onChange={(value) => setField('department_id', value)}
+          onChange={pickDepartment}
           placeholder="Busca un departamento..."
           invalid={Boolean(errors.department_id)}
           describedBy={describedBy('f-department', undefined, errors.department_id)}
