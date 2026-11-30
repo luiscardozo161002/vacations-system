@@ -67,6 +67,26 @@ describe('Número de empleado por empresa', () => {
     assert.equal(clash.statusCode, 201);
     assert.equal(move.statusCode, 409);
   });
+
+  it('pasa a otra empresa y sede cuando el número está libre allá', async () => {
+    const created = await call('POST', '/employees', newEmployee({ employee_number: '7105', employee_name: 'Prueba Traslado' }));
+    const id = created.result.employee_id;
+    const place = () =>
+      db('employees as e')
+        .join('departments as d', 'd.department_id', 'e.department_id')
+        .join('branches as b', 'b.branch_id', 'd.branch_id')
+        .where('e.employee_id', id)
+        .first('b.company_id as company', 'b.branch_id as branch', 'e.company_id as stored_company');
+
+    const before = await place();
+    const move = await call('PATCH', `/employees/${id}`, { department_id: JOR_DEPARTMENT });
+    const after = await place();
+
+    assert.equal(move.statusCode, 200);
+    assert.notEqual(after.company, before.company);
+    assert.notEqual(after.branch, before.branch);
+    assert.equal(after.stored_company, after.company);
+  });
 });
 
 describe('Cuentas de empleado', () => {

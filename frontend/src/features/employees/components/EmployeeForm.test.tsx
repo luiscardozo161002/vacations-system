@@ -7,7 +7,10 @@ const { create, update } = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn() 
 
 vi.mock('../../../services/sdk', () => ({ sdk: { employees: { create, update } } }));
 
-const departments = [{ department_id: 1, department_name: 'Explotacion' }] as Department[];
+const departments = [
+  { department_id: 1, department_name: 'Explotacion', branch_id: 5, branch_name: 'Hidalgo', branch_code: 'THH_HGO', company_id: 2, company_folio: 'THH', status: 'active' },
+  { department_id: 3, department_name: 'Administracion', branch_id: 3, branch_name: 'Hidalgo', branch_code: 'JOR_HGO', company_id: 1, company_folio: 'JOR', status: 'active' },
+] as Department[];
 const shifts = [{ shift_id: 2, shift_name: 'Oficinas' }] as Shift[];
 
 const employee = {
@@ -114,7 +117,34 @@ describe('Edición de empleado', () => {
     await waitFor(() => expect(update).toHaveBeenCalledWith(7, expect.objectContaining({ birth_date: '1992-03-14' })));
   });
 
+  it('permite pasar al empleado a otra empresa y sede eligiendo su departamento', async () => {
+    update.mockResolvedValue({});
+    renderForm(employee);
+    fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
+
+    expect((screen.getByLabelText('Busca una empresa...') as HTMLInputElement).value).toBe('THH');
+    expect((screen.getByLabelText('Busca una sede...') as HTMLInputElement).value).toBe('Hidalgo (THH HGO)');
+
+    fireEvent.focus(screen.getByLabelText('Busca una empresa...'));
+    fireEvent.click(screen.getByRole('option', { name: 'JOR' }));
+
+    expect((screen.getByLabelText('Busca un departamento...') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('Busca una sede...') as HTMLInputElement).value).toBe('');
+
+    fireEvent.focus(screen.getByLabelText('Busca un departamento...'));
+    expect(screen.queryByRole('option', { name: 'Explotacion' })).toBeNull();
+    fireEvent.click(screen.getByRole('option', { name: 'Administracion' }));
+
+    expect((screen.getByLabelText('Busca una sede...') as HTMLInputElement).value).toBe('Hidalgo (JOR HGO)');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Guardar cambios' }).at(-1)!);
+
+    await waitFor(() => expect(update).toHaveBeenCalledWith(7, expect.objectContaining({ department_id: 3 })));
+  });
+
   it('solo permite guardar cuando algo cambió y envía los datos', async () => {
+
     update.mockResolvedValue({});
     const onSaved = renderForm(employee);
     fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
