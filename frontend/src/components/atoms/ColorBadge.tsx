@@ -1,7 +1,7 @@
 import type { CSSProperties, HTMLAttributes } from 'react';
 import { cn } from '../../utils/cn';
 
-interface ColorBadgeProps extends HTMLAttributes<HTMLSpanElement> {
+interface ColorBadgeProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'color'> {
   color: string | null;
 }
 

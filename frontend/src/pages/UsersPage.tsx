@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { User } from '@vacations/sdk';
+import type { AccountStatus, User } from '@vacations/sdk';
 import { sdk } from '../services/sdk';
 import { config } from '../config';
 import { getErrorMessage } from '../utils/get-error-message';
@@ -58,7 +58,7 @@ export function UsersPage() {
   const isGlobal = useIsGlobal();
   const { filters, page, setFilter, setPage } = usePageFilters(FILTERS);
   const params = useMemo(
-    () => ({ page, pageSize: config.pageSize, sort: 'username', status: filters.estado || undefined }),
+    () => ({ page, pageSize: config.pageSize, sort: 'username', status: filters.estado ? (filters.estado as AccountStatus) : undefined }),
     [page, filters.estado],
   );
   const { data, loading, error } = usePagedList('users', sdk.users, params);

@@ -29,14 +29,21 @@ const firstMondayFrom = (date) => {
   return day;
 };
 
+const isHoliday = (candidate) => holidaysOfYear(candidate.getFullYear()).some((holiday) => holiday.date === iso(candidate));
+
+const firstHolidayFreeMonday = (date) => {
+  let day = firstMondayFrom(date);
+  while (Array.from({ length: 12 }, (_, offset) => addDays(day, offset)).some(isHoliday)) day = addDays(day, 7);
+  return day;
+};
+
 const nextWorkday = (date) => {
   let day = date;
-  const isHoliday = (candidate) => holidaysOfYear(candidate.getFullYear()).some((holiday) => holiday.date === iso(candidate));
   while (day.getDay() === 0 || day.getDay() === 6 || isHoliday(day)) day = addDays(day, 1);
   return day;
 };
 
-const monday = firstMondayFrom(addDays(new Date(), 7));
+const monday = firstHolidayFreeMonday(addDays(new Date(), 7));
 const MONDAY = iso(monday);
 const FRIDAY = iso(addDays(monday, 4));
 const SUNDAY = iso(addDays(monday, 6));
