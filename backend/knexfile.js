@@ -8,7 +8,7 @@ module.exports = {
       directory: './src/db/migrations',
     },
     seeds: {
-      directory: './src/db/seeds',
+      directory: config.env === 'test' ? './test/seeds' : './src/db/seeds',
     },
   },
 };

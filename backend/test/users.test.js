@@ -34,14 +34,14 @@ describe('Usuarios', () => {
 
     assert.equal(hr.role_code, 'USER');
     assert.equal(hr.employee_name, 'Roberto Jimenez Cruz');
-    assert.deepEqual(hr.branch_codes, ['THH_HGO']);
+    assert.deepEqual(hr.branch_codes, ['JOR_CAMP']);
     assert.equal(hr.password_hash, undefined);
   });
 
   it('el alta devuelve el usuario listo para la tabla', async () => {
     const res = await call('POST', '/users', {
       username: 'rh.pruebas',
-      email: 'rh.pruebas@thh.com.mx',
+      email: 'rh.pruebas@jo.com.mx',
       password: 'Temporal2026!',
       role_id: (await db('roles').where({ role_code: 'USER' }).first('role_id')).role_id,
     });

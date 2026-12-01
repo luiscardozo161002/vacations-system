@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useLocation } from 'react-router';
+import type { CurrentUser } from '@vacations/sdk';
 import { LogoutConfirm } from '../features/auth/components/LogoutConfirm';
 import { cn } from '../utils/cn';
 import { initial } from '../utils/format';
@@ -20,8 +21,14 @@ interface SidebarProps {
   onOpenProfile: () => void;
 }
 
+const companyLogoOf = (user: CurrentUser | null | undefined): string | null => {
+  if (!user || user.role.role_code === 'SUPERUSER') return null;
+  const logos = new Set(user.branches.map((branch) => branch.company_logo));
+  return logos.size === 1 ? [...logos][0] : null;
+};
+
 export function Sidebar({ collapsed, mobileOpen, displayName, roleLabel, onNavigate, onToggleCollapsed, onOpenProfile }: SidebarProps) {
-  const { logout, can } = useAuth();
+  const { logout, can, user } = useAuth();
   const { pathname } = useLocation();
   const [leaving, setLeaving] = useState(false);
 
@@ -35,7 +42,7 @@ export function Sidebar({ collapsed, mobileOpen, displayName, roleLabel, onNavig
       )}
     >
       <div className="flex h-[var(--topbar-h)] shrink-0 items-center gap-2 border-b border-divider px-4 collapsed:justify-center">
-        <BrandMark />
+        <BrandMark logo={companyLogoOf(user)} logoAlt={user?.branches[0]?.company_name} />
         <span className="flex-1 truncate text-sm font-semibold collapsed:hidden">Sistema de Vacaciones</span>
       </div>
 

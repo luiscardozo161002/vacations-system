@@ -59,7 +59,7 @@ export interface MyProfile {
   employee_number: string;
   start_date: string;
   department_name: string;
-  shift_name: string;
+  shift_name: string | null;
   years_of_service: number;
 }
 

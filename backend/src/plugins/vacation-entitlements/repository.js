@@ -2,10 +2,15 @@ const CrudRepository = require('../../lib/crud/crud-repository');
 const VacationEntitlement = require('./model');
 const { COLUMNS } = require('./fields');
 const { whereEmployee } = require('../../lib/employee-filter');
+const { employeeOrder } = require('../../lib/employee-order');
 
 class VacationEntitlementRepository extends CrudRepository {
   constructor() {
     super({ model: VacationEntitlement, columns: COLUMNS, primaryKey: 'entitlement_id' });
+  }
+
+  defaultSortFor(scope) {
+    return [...employeeOrder('vacation_entitlements.employee_id', scope), { column: 'period_year', order: 'desc' }];
   }
 
   restrictToScope(query, scope) {

@@ -19,7 +19,7 @@ before(async () => {
   server = await createServer();
   await server.initialize();
   tokens.SUPERUSER = await login('sysadmin@grupo-jo.com');
-  tokens.USER = await login('r.jimenez@thh.com.mx');
+  tokens.USER = await login('r.jimenez@jo.com.mx');
 });
 
 after(async () => {
@@ -98,9 +98,9 @@ describe('POST /employees validaciones', () => {
     await rejects({ email: 'sin-arroba' }, /correo electrónico no es válido/);
   });
 
-  it('exige departamento y turno existentes', async () => {
+  it('exige departamento y turno existentes, pero el turno puede omitirse', async () => {
     await rejects({ department_id: 'abc' }, /Selecciona un departamento/);
-    await rejects({ shift_id: undefined }, /Selecciona un turno/);
+    await rejects({ shift_id: 'abc' }, /Selecciona un turno/);
     assert.equal((await create({ ...VALID_EMPLOYEE, department_id: 9999 })).statusCode, 422);
     assert.equal((await create({ ...VALID_EMPLOYEE, shift_id: 9999 })).statusCode, 422);
   });

@@ -24,7 +24,7 @@ before(async () => {
   server = await createServer();
   await server.initialize();
   tokens.SUPERUSER = await login('sysadmin@grupo-jo.com');
-  tokens.USER = await login('r.jimenez@thh.com.mx');
+  tokens.USER = await login('r.jimenez@jo.com.mx');
   tokens.EMPLOYEE = await login('j.perez@jo.com.mx');
 });
 
@@ -38,7 +38,7 @@ const call = (role, method, url, payload) =>
 
 const requestFor = (employeeId, date = FUTURE) => ({
   employee_id: employeeId,
-  reason_id: 1,
+  reason_id: 4,
   absence_start_date: date,
   absence_end_date: date,
 });
@@ -47,7 +47,7 @@ const createRequest = async () => (await call('EMPLOYEE', 'POST', '/notices', re
 
 const insertNotice = async (data) => {
   const [row] = await db('notices')
-    .insert({ reason_id: 1, kind: 'request', status: 'pending', ...data })
+    .insert({ reason_id: 4, kind: 'request', status: 'pending', ...data })
     .returning('notice_id');
   return row.notice_id;
 };

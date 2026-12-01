@@ -19,7 +19,7 @@ before(async () => {
   server = await createServer();
   await server.initialize();
   tokens.SUPERUSER = await login('sysadmin@grupo-jo.com');
-  tokens.USER = await login('r.jimenez@thh.com.mx');
+  tokens.USER = await login('r.jimenez@jo.com.mx');
 });
 
 after(async () => {
@@ -38,13 +38,14 @@ const placeOf = async (employeeIds) => {
     .join('branches as b', 'b.branch_id', 'd.branch_id')
     .join('company as c', 'c.company_id', 'b.company_id')
     .whereIn('e.employee_id', employeeIds)
-    .select('e.employee_id', 'c.folio', 'b.branch_name as state', 'e.employee_number');
+    .select('e.employee_id', 'c.folio', 'b.sort_order as branch_position', 'b.branch_name', 'e.employee_number');
   const byId = new Map(rows.map((row) => [row.employee_id, row]));
   return employeeIds.map((id) => byId.get(id));
 };
 
-const COMPANY_FIRST = (row) => [row.folio, row.state, row.employee_number];
-const STATE_FIRST = (row) => [row.state, row.folio, row.employee_number];
+const position = (row) => String(row.branch_position).padStart(4, '0');
+const COMPANY_FIRST = (row) => [row.folio, position(row), row.employee_number];
+const STATE_FIRST = (row) => [position(row), row.folio, row.employee_number];
 
 const isOrdered = (places, key) =>
   places.every((place, index) => index === 0 || key(places[index - 1]).join('|') <= key(place).join('|'));
@@ -59,6 +60,12 @@ describe('GET /employees orden', () => {
       [...new Set(places.map((place) => place.folio))],
       [...new Set(places.map((place) => place.folio))].sort(),
     );
+  });
+
+  it('dentro de una empresa las sedes van en su orden: Hidalgo, Campeche y Puebla', async () => {
+    const places = await placeOf(await listedIds('SUPERUSER'));
+
+    assert.deepEqual([...new Set(places.map((place) => place.branch_name))], ['Hidalgo', 'Campeche', 'Puebla']);
   });
 
   it('quien tiene sedes a cargo ve solo las suyas, por estado de la sede y luego por número', async () => {

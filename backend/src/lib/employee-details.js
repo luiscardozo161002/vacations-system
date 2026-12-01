@@ -13,7 +13,7 @@ class EmployeeDetails {
       .select('e.employee_id', 'e.employee_name', 'e.employee_number', 'e.shift_id', 'd.department_name');
 
     const schedules = await db('shift_schedules')
-      .whereIn('shift_id', this.unique(employees.map((employee) => employee.shift_id)))
+      .whereIn('shift_id', this.unique(employees.map((employee) => employee.shift_id).filter(Boolean)))
       .select('shift_id', 'day_of_week', 'is_working_day', 'check_in_time', 'check_out_time');
 
     return new Map(

@@ -12,6 +12,7 @@ const EMPLOYEE = 1;
 const NEW_HIRE = 10;
 const VACATION = 5;
 const PERSONAL_LEAVE = 1;
+const WORK_COMMISSION = 4;
 
 const iso = (date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -53,7 +54,7 @@ const login = async (email) => {
 before(async () => {
   server = await createServer();
   await server.initialize();
-  tokens.USER = await login('r.jimenez@thh.com.mx');
+  tokens.USER = await login('r.jimenez@jo.com.mx');
   tokens.EMPLOYEE = await login('j.perez@jo.com.mx');
 });
 
@@ -143,7 +144,7 @@ describe('POST /notices/preview', () => {
   });
 
   it('un motivo que no descuenta igual muestra el saldo, lo usado y lo disponible', async () => {
-    const res = await call('EMPLOYEE', 'POST', '/notices/preview', { ...vacation(MONDAY), reason_id: PERSONAL_LEAVE });
+    const res = await call('EMPLOYEE', 'POST', '/notices/preview', { ...vacation(MONDAY), reason_id: WORK_COMMISSION });
 
     assert.equal(res.result.affects_balance, false);
     assert.deepEqual(res.result.balance.used, { days: 5, hours: 0 });
@@ -229,7 +230,7 @@ describe('Reglas al crear', () => {
 
   it('rechaza pedir solo un festivo, para cualquier rol', async () => {
     const holiday = holidaysOfYear(new Date().getFullYear() + 1).find((day) => day.name === 'Día de la Revolución').date;
-    const res = await call('USER', 'POST', '/notices', { ...vacation(holiday), reason_id: PERSONAL_LEAVE });
+    const res = await call('USER', 'POST', '/notices', { ...vacation(holiday), reason_id: WORK_COMMISSION });
 
     assert.equal(res.statusCode, 422);
     assert.equal(res.result.error.code, 'MANDATORY_REST_DAY');
@@ -237,7 +238,7 @@ describe('Reglas al crear', () => {
   });
 
   it('rechaza una ausencia que solo cae en días de descanso', async () => {
-    const res = await call('EMPLOYEE', 'POST', '/notices', { ...vacation(SUNDAY), reason_id: PERSONAL_LEAVE });
+    const res = await call('EMPLOYEE', 'POST', '/notices', { ...vacation(SUNDAY), reason_id: WORK_COMMISSION });
 
     assert.equal(res.statusCode, 422);
     assert.equal(res.result.error.code, 'NO_WORKING_DAYS');
@@ -323,10 +324,24 @@ describe('Descuento y devolución', () => {
   });
 
   it('un permiso que no es vacaciones no toca el saldo', async () => {
-    const request = (await call('EMPLOYEE', 'POST', '/notices', { ...vacation(MONDAY), reason_id: PERSONAL_LEAVE })).result;
+    const request = (await call('EMPLOYEE', 'POST', '/notices', { ...vacation(MONDAY), reason_id: WORK_COMMISSION })).result;
     await call('USER', 'POST', `/notices/${request.notice_id}/approve`);
 
     assert.deepEqual(await usedBalance(), { used_days: 5, used_hours: 0 });
+  });
+
+  it('un permiso personal por horas descuenta del saldo y deja las horas que sobran del día', async () => {
+    const created = await call('USER', 'POST', '/notices', vacation(MONDAY, MONDAY, {
+      reason_id: PERSONAL_LEAVE,
+      absence_start_time: '07:00',
+      absence_end_time: '11:00',
+    }));
+
+    assert.equal(created.result.status, 'approved');
+    assert.deepEqual(await usedBalance(), { used_days: 5, used_hours: 4 });
+
+    const balance = (await call('EMPLOYEE', 'GET', '/vacation-entitlements')).result.data[0];
+    assert.deepEqual(balance.available, { days: 6, hours: 4 });
   });
 
   it('aprobar espera a otra operación sobre el mismo saldo y usa el saldo actualizado', async () => {

@@ -68,7 +68,6 @@ export const validateEmployee = (values: EmployeeValues, today: string): Employe
     employee_name: validName(values.employee_name),
     employee_number: validNumber(values.employee_number),
     department_id: values.department_id ? undefined : 'Selecciona un departamento de la lista',
-    shift_id: values.shift_id ? undefined : 'Selecciona un turno de la lista',
     start_date: validDate(values.start_date, today),
     birth_date: validBirthDate(values.birth_date, today),
     email: validEmail(values.email),

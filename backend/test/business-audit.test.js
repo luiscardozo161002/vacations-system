@@ -35,7 +35,7 @@ before(async () => {
   server = await createServer();
   await server.initialize();
   tokens.SUPERUSER = await login('sysadmin@grupo-jo.com');
-  tokens.USER = await login('r.jimenez@thh.com.mx');
+  tokens.USER = await login('r.jimenez@jo.com.mx');
   tokens.EMPLOYEE = await login('j.perez@jo.com.mx');
 });
 
@@ -165,7 +165,7 @@ describe('Auditoría de empleados, reglas, usuarios y permisos', () => {
 
 describe('Auditoría de departamentos, turnos y periodos', () => {
   it('registra el alta y el cambio de un departamento', async () => {
-    const created = await call('SUPERUSER', 'POST', '/departments', { branch_id: 5, code: 'AUD', department_name: 'Auditoria' });
+    const created = await call('SUPERUSER', 'POST', '/departments', { branch_id: 1, code: 'AUD', department_name: 'Auditoria' });
     await call('SUPERUSER', 'PATCH', `/departments/${created.result.department_id}`, { department_name: 'Auditoria 2' });
 
     assert.equal((await lastEvent('DEPARTMENT_CREATED')).entity_id, String(created.result.department_id));

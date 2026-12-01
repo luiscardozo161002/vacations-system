@@ -6,7 +6,7 @@ const createServer = require('../src/server');
 const db = require('../src/db');
 
 const PASSWORD = 'Vacaciones2026!';
-const THH_HGO_DEPARTMENTS = ['Administracion', 'Explotacion', 'Fletes y Acarreos'];
+const JOR_CAMP_DEPARTMENTS = ['Administracion', 'Explotacion', 'Fletes y Acarreos'];
 
 let server;
 const tokens = {};
@@ -20,7 +20,7 @@ before(async () => {
   server = await createServer();
   await server.initialize();
   tokens.SUPERUSER = await login('sysadmin@grupo-jo.com');
-  tokens.USER = await login('r.jimenez@thh.com.mx');
+  tokens.USER = await login('r.jimenez@jo.com.mx');
   tokens.EMPLOYEE = await login('j.perez@jo.com.mx');
 });
 
@@ -79,10 +79,10 @@ describe('GET /dashboard/summary', () => {
     assert.equal(res.result.active_employees, 8);
     assert.deepEqual(
       res.result.by_department.map((department) => department.department_name),
-      THH_HGO_DEPARTMENTS
+      JOR_CAMP_DEPARTMENTS
     );
     assert.equal(res.result.pending_requests, pending.result.pagination.total);
-    assert.ok(res.result.upcoming_absences.every((absence) => THH_HGO_DEPARTMENTS.includes(absence.department_name)));
+    assert.ok(res.result.upcoming_absences.every((absence) => JOR_CAMP_DEPARTMENTS.includes(absence.department_name)));
   });
 
   it('el Empleado no ve el resumen del equipo', async () => {

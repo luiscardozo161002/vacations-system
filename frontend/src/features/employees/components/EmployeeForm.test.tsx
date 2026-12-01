@@ -80,9 +80,25 @@ describe('Alta de empleado', () => {
 
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith('Empleado creado.', undefined));
     const payload = create.mock.calls[0][0];
-    expect(payload).toMatchObject({ employee_name: 'Laura Hernández', employee_number: '1234', department_id: 1, shift_id: 2 });
+    expect(payload).toMatchObject({ employee_name: 'Laura Hernández', employee_number: '1234', department_id: 1, shift_id: null });
     expect(payload).not.toHaveProperty('folio');
     expect(payload.birth_date).toBeUndefined();
+  });
+
+  it('el turno es opcional y se puede elegir de la lista', async () => {
+    create.mockResolvedValue({ employee_name: 'Laura Hernández' });
+    renderForm(null);
+    type('Nombre completo', 'Laura Hernández');
+    type('Número de empleado', '1234');
+
+    expect((screen.getByLabelText('Busca un turno...') as HTMLInputElement).value).toBe('Sin turno');
+
+    fireEvent.focus(screen.getByLabelText('Busca un turno...'));
+    fireEvent.click(screen.getByRole('option', { name: 'Oficinas' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Crear empleado' }));
+
+    await waitFor(() => expect(create).toHaveBeenCalled());
+    expect(create.mock.calls[0][0]).toMatchObject({ shift_id: 2 });
   });
 });
 
