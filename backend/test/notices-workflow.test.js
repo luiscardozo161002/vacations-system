@@ -38,7 +38,7 @@ const call = (role, method, url, payload) =>
 
 const requestFor = (employeeId, date = FUTURE) => ({
   employee_id: employeeId,
-  reason_id: 1,
+  reason_id: 4,
   absence_start_date: date,
   absence_end_date: date,
 });
@@ -47,7 +47,7 @@ const createRequest = async () => (await call('EMPLOYEE', 'POST', '/notices', re
 
 const insertNotice = async (data) => {
   const [row] = await db('notices')
-    .insert({ reason_id: 1, kind: 'request', status: 'pending', ...data })
+    .insert({ reason_id: 4, kind: 'request', status: 'pending', ...data })
     .returning('notice_id');
   return row.notice_id;
 };

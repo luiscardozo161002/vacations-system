@@ -22,7 +22,7 @@ const call = (role, method, url, payload) =>
 
 const absence = (employeeId, start, end = start) => ({
   employee_id: employeeId,
-  reason_id: 1,
+  reason_id: 4,
   absence_start_date: start,
   absence_end_date: end,
 });

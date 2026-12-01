@@ -1,7 +1,7 @@
 const { resetSequence } = require('../seed-helpers');
 
 const REASONS = [
-  { reason_id: 1, description: 'Permiso Personal', requires_approval: true, affects_vacation_balance: false },
+  { reason_id: 1, description: 'Permiso Personal', requires_approval: true, affects_vacation_balance: true },
   { reason_id: 2, description: 'Castigo', requires_approval: true, affects_vacation_balance: false },
   { reason_id: 3, description: 'Onomástico', requires_approval: true, affects_vacation_balance: false },
   { reason_id: 4, description: 'Comisión De Trabajo', requires_approval: true, affects_vacation_balance: false },

@@ -18,9 +18,9 @@ const COMPANIES = [
 ];
 
 const BRANCHES = [
-  { branch_id: 1, company_id: 1, code: 'JOR_CAMP', branch_name: 'Campeche' },
-  { branch_id: 2, company_id: 1, code: 'JOR_PUEB', branch_name: 'Puebla' },
-  { branch_id: 3, company_id: 1, code: 'JOR_HGO', branch_name: 'Hidalgo' },
+  { branch_id: 1, company_id: 1, code: 'JOR_CAMP', branch_name: 'Campeche', sort_order: 2 },
+  { branch_id: 2, company_id: 1, code: 'JOR_PUEB', branch_name: 'Puebla', sort_order: 3 },
+  { branch_id: 3, company_id: 1, code: 'JOR_HGO', branch_name: 'Hidalgo', sort_order: 1 },
 ];
 
 const SHIFTS = [
