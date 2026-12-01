@@ -27,6 +27,7 @@ export interface UserBranch {
   branch_id: number;
   company_id: number;
   company_name: string;
+  company_logo: string | null;
   code: string;
   branch_name: string;
 }

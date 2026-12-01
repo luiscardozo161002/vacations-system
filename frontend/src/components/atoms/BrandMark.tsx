@@ -1,4 +1,5 @@
 import { cva, type VariantProps } from 'class-variance-authority';
+import { cn } from '../../utils/cn';
 import { Icon } from './Icon';
 
 const mark = cva('flex shrink-0 items-center justify-center rounded-full bg-primary text-primary-fg', {
@@ -11,7 +12,14 @@ const mark = cva('flex shrink-0 items-center justify-center rounded-full bg-prim
   defaultVariants: { size: 'default' },
 });
 
-export function BrandMark({ size }: VariantProps<typeof mark>) {
+interface BrandMarkProps extends VariantProps<typeof mark> {
+  logo?: string | null;
+  logoAlt?: string;
+}
+
+export function BrandMark({ size, logo, logoAlt = '' }: BrandMarkProps) {
+  if (logo) return <img src={logo} alt={logoAlt} className={cn(mark({ size }), 'bg-surface object-contain')} />;
+
   return (
     <div className={mark({ size })}>
       <Icon name="calendar-check" />

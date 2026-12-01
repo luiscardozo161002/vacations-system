@@ -1,11 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { Sidebar } from './Sidebar';
 
-const { logout } = vi.hoisted(() => ({ logout: vi.fn() }));
+const { logout, auth } = vi.hoisted(() => ({ logout: vi.fn(), auth: { user: null as unknown } }));
 
-vi.mock('../contexts/auth-context', () => ({ useAuth: () => ({ logout, can: () => true }) }));
+vi.mock('../contexts/auth-context', () => ({ useAuth: () => ({ logout, can: () => true, user: auth.user }) }));
 
 const renderSidebar = () =>
   render(
@@ -22,7 +22,40 @@ const renderSidebar = () =>
     </MemoryRouter>,
   );
 
+const userOf = (role: string, logos: (string | null)[]) => ({
+  role: { role_code: role },
+  branches: logos.map((company_logo) => ({ company_name: 'JUÁREZ DE ORIENTE', company_logo })),
+});
+
 describe('Sidebar', () => {
+  beforeEach(() => {
+    auth.user = null;
+  });
+
+  it('muestra el logo de la empresa del usuario', () => {
+    auth.user = userOf('USER', ['https://logos/jo.png', 'https://logos/jo.png']);
+    renderSidebar();
+
+    expect(screen.getByRole('img', { name: 'JUÁREZ DE ORIENTE' }).getAttribute('src')).toBe('https://logos/jo.png');
+  });
+
+  it('el superusuario ve el logo por defecto', () => {
+    auth.user = userOf('SUPERUSER', ['https://logos/jo.png']);
+    renderSidebar();
+
+    expect(screen.queryByRole('img')).toBeNull();
+  });
+
+  it('con sedes de empresas distintas o sin logo ve el logo por defecto', () => {
+    auth.user = userOf('USER', ['https://logos/jo.png', 'https://logos/thh.png']);
+    renderSidebar();
+    expect(screen.queryByRole('img')).toBeNull();
+
+    auth.user = userOf('USER', [null]);
+    renderSidebar();
+    expect(screen.queryByRole('img')).toBeNull();
+  });
+
   it('muestra el nombre del sistema', () => {
     renderSidebar();
 

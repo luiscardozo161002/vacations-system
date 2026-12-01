@@ -53,6 +53,14 @@ describe('Alcance por sede', () => {
     );
   });
 
+  it('/auth/me trae el logo de la empresa de cada sede', async () => {
+    const res = await call('USER', 'GET', '/auth/me');
+    const company = await db('company').where('company_id', res.result.branches[0].company_id).first('logo');
+
+    assert.ok(company.logo);
+    assert.deepEqual(res.result.branches.map((branch) => branch.company_logo), [company.logo]);
+  });
+
   it('el Usuario solo ve su sede, su empresa y sus departamentos', async () => {
     assert.deepEqual(ids(await call('USER', 'GET', '/branches'), 'branch_id'), [JOR_CAMP]);
     assert.deepEqual(ids(await call('USER', 'GET', '/companies'), 'folio'), ['JOR']);
