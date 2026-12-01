@@ -89,6 +89,7 @@ export function EmployeesPage() {
   );
 
   const shiftNames = useMemo(() => new Map(shifts.map((shift) => [shift.shift_id, shift.shift_name])), [shifts]);
+  const shiftNameOf = (employee: Employee) => (employee.shift_id ? shiftNames.get(employee.shift_id) : undefined) ?? 'Sin turno';
 
   const handleSaved = (message: string, access?: GrantedAccess) => {
     form.saved(message);
@@ -140,7 +141,7 @@ export function EmployeesPage() {
         );
       },
     },
-    { header: 'Turno', render: (employee) => shiftNames.get(employee.shift_id) ?? '' },
+    { header: 'Turno', render: (employee) => shiftNameOf(employee) },
     { header: 'Ingreso', render: (employee) => formatDate(employee.start_date) },
     ...(isGlobal ? [{ header: 'Estado', render: (employee: Employee) => <StatusBadge status={employee.status} /> }] : []),
     {
@@ -219,7 +220,7 @@ export function EmployeesPage() {
         <EmployeeProfile
           employee={profileEmployee}
           departmentName={departmentsById.get(profileEmployee.department_id)?.department_name ?? ''}
-          shiftName={shiftNames.get(profileEmployee.shift_id) ?? ''}
+          shiftName={shiftNameOf(profileEmployee)}
           onClose={() => setProfileEmployee(null)}
         />
       )}

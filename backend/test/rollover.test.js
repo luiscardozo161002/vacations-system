@@ -25,7 +25,7 @@ before(async () => {
   server = await createServer();
   await server.initialize();
   tokens.SUPERUSER = await login('sysadmin@grupo-jo.com');
-  tokens.USER = await login('r.jimenez@thh.com.mx');
+  tokens.USER = await login('r.jimenez@jo.com.mx');
   tokens.EMPLOYEE = await login('j.perez@jo.com.mx');
   periodEnd = (await db('vacation_entitlements').where({ employee_id: JUAN, status: 'active' }).first('period_end')).period_end;
 });

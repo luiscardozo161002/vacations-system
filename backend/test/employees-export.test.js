@@ -25,7 +25,7 @@ before(async () => {
   server = await createServer();
   await server.initialize();
   tokens.SUPERUSER = await login('sysadmin@grupo-jo.com');
-  tokens.USER = await login('r.jimenez@thh.com.mx');
+  tokens.USER = await login('r.jimenez@jo.com.mx');
   tokens.EMPLOYEE = await login('j.perez@jo.com.mx');
 });
 
@@ -44,7 +44,7 @@ describe('GET /employees/export', () => {
     assert.match(res.headers['content-disposition'], /attachment; filename="empleados-\d{4}-\d{2}-\d{2}\.csv"/);
     assert.ok(res.payload.startsWith('\uFEFF'));
     assert.equal(rows[0], '"Número","Nombre","Sede","Departamento","Turno","Fecha de ingreso","Fecha de nacimiento","Correo","Estado"');
-    assert.ok(rows.slice(1).every((row) => row.includes('"THH_HGO"')));
+    assert.ok(rows.slice(1).every((row) => row.includes('"JOR_CAMP"')));
     assert.ok(!res.payload.includes('Laura Sanchez Ortiz'));
   });
 
@@ -52,7 +52,7 @@ describe('GET /employees/export', () => {
     const rows = lines(await download('SUPERUSER', '?search=perez&status=active'));
 
     assert.equal(rows.length, 2);
-    assert.match(rows[1], /^"0001","Juan Perez Lopez","THH_HGO","Explotacion","Operaciones","\d{2}\/\d{2}\/\d{4}","14\/03\/1992","j.perez@jo.com.mx","Activo"$/);
+    assert.match(rows[1], /^"0001","Juan Perez Lopez","JOR_CAMP","Explotacion","Operaciones","\d{2}\/\d{2}\/\d{4}","14\/03\/1992","j.perez@jo.com.mx","Activo"$/);
   });
 
   it('queda en la auditoría con los filtros usados', async () => {

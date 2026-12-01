@@ -7,7 +7,7 @@ const db = require('../src/db');
 
 const PASSWORD = 'Vacaciones2026!';
 const EXPLOTACION = 1;
-const THH = 2;
+const JOR = 1;
 
 let server;
 const tokens = {};
@@ -21,7 +21,7 @@ before(async () => {
   server = await createServer();
   await server.initialize();
   tokens.SUPERUSER = await login('sysadmin@grupo-jo.com');
-  tokens.USER = await login('r.jimenez@thh.com.mx');
+  tokens.USER = await login('r.jimenez@jo.com.mx');
 });
 
 after(async () => {
@@ -38,7 +38,7 @@ describe('Departamentos', () => {
 
     assert.equal(res.result.manager_name, 'Jorge Luis Navarro');
     assert.equal(res.result.active_employees, 4);
-    assert.equal(res.result.branch_code, 'THH_HGO');
+    assert.equal(res.result.branch_code, 'JOR_CAMP');
     assert.equal(res.result.calendar_shared, true);
   });
 
@@ -48,7 +48,7 @@ describe('Departamentos', () => {
 
     assert.equal(updated.result.calendar_shared, false);
     assert.equal(updated.result.manager_name, 'Jorge Luis Navarro');
-    assert.equal((await call('USER', 'POST', '/departments', { branch_id: 5, code: 'X', department_name: 'X' })).statusCode, 403);
+    assert.equal((await call('USER', 'POST', '/departments', { branch_id: 1, code: 'X', department_name: 'X' })).statusCode, 403);
   });
 });
 
@@ -56,18 +56,18 @@ describe('Colores de empresas y sedes', () => {
   it('los departamentos traen la sede y la empresa con sus colores', async () => {
     const res = await call('USER', 'GET', `/departments/${EXPLOTACION}`);
 
-    assert.equal(res.result.company_name, 'TRANSPORTES HIDRO HIDALGUENSES S.A. DE C.V.');
-    assert.equal(res.result.company_folio, 'THH');
-    assert.equal(res.result.company_color, '#16a34a');
+    assert.equal(res.result.company_name, 'JUÁREZ DE ORIENTE S.A. DE C.V.');
+    assert.equal(res.result.company_folio, 'JOR');
+    assert.equal(res.result.company_color, '#2563eb');
     assert.equal(res.result.branch_color, null);
   });
 
   it('RH cambia el color de la empresa y de la sede y los dos persisten', async () => {
-    const company = await call('USER', 'PATCH', `/companies/${THH}`, { color: '#9333ea' });
-    const branch = await call('USER', 'PATCH', '/branches/5', { color: '#0ea5e9' });
+    const company = await call('USER', 'PATCH', `/companies/${JOR}`, { color: '#9333ea' });
+    const branch = await call('USER', 'PATCH', '/branches/1', { color: '#0ea5e9' });
     const department = await call('USER', 'GET', `/departments/${EXPLOTACION}`);
-    await call('USER', 'PATCH', `/companies/${THH}`, { color: '#16a34a' });
-    await call('USER', 'PATCH', '/branches/5', { color: null });
+    await call('USER', 'PATCH', `/companies/${JOR}`, { color: '#2563eb' });
+    await call('USER', 'PATCH', '/branches/1', { color: null });
 
     assert.equal(company.statusCode, 200);
     assert.equal(company.result.color, '#9333ea');
@@ -77,14 +77,14 @@ describe('Colores de empresas y sedes', () => {
   });
 
   it('las sedes traen la empresa a la que pertenecen', async () => {
-    const res = await call('USER', 'GET', '/branches/5');
+    const res = await call('USER', 'GET', '/branches/1');
 
-    assert.equal(res.result.company_folio, 'THH');
-    assert.equal(res.result.company_color, '#16a34a');
+    assert.equal(res.result.company_folio, 'JOR');
+    assert.equal(res.result.company_color, '#2563eb');
   });
 
   it('rechaza un color que no es #RRGGBB', async () => {
-    const res = await call('SUPERUSER', 'PATCH', `/companies/${THH}`, { color: 'rojo' });
+    const res = await call('SUPERUSER', 'PATCH', `/companies/${JOR}`, { color: 'rojo' });
 
     assert.equal(res.statusCode, 400);
     assert.match(res.result.error.message, /#RRGGBB/);
@@ -203,9 +203,9 @@ describe('Alta, edición y baja de empresas y sedes', () => {
 
   it('RH puede cambiar el color pero no el resto de los datos ni crear empresas', async () => {
     const id = created.companies[0];
-    const color = await call('USER', 'PATCH', `/companies/${THH}`, { color: '#16a34a' });
-    const name = await call('USER', 'PATCH', `/companies/${THH}`, { company_name: 'Cambiada' });
-    const status = await call('USER', 'PATCH', `/branches/5`, { status: 'inactive' });
+    const color = await call('USER', 'PATCH', `/companies/${JOR}`, { color: '#2563eb' });
+    const name = await call('USER', 'PATCH', `/companies/${JOR}`, { company_name: 'Cambiada' });
+    const status = await call('USER', 'PATCH', `/branches/1`, { status: 'inactive' });
     const create = await call('USER', 'POST', '/companies', newCompany({ folio: 'RH1', rfc: null }));
 
     assert.equal(color.statusCode, 200);
@@ -249,15 +249,15 @@ describe('Turnos y reglas', () => {
 
 describe('Sedes y empleados por empresa', () => {
   it('las sedes traen sus empleados activos', async () => {
-    const res = await call('SUPERUSER', 'GET', `/branches?company_id=${THH}`);
+    const res = await call('SUPERUSER', 'GET', `/branches?company_id=${JOR}`);
     const counts = Object.fromEntries(res.result.data.map((branch) => [branch.code, branch.active_employees]));
 
-    assert.deepEqual(counts, { THH_AGS: 1, THH_HGO: 8, THH_PUE: 0 });
+    assert.deepEqual(counts, { JOR_CAMP: 8, JOR_HGO: 2, JOR_PUEB: 2 });
   });
 
   it('los empleados se filtran por empresa', async () => {
-    const res = await call('SUPERUSER', 'GET', `/employees?company_id=${THH}&pageSize=100`);
+    const res = await call('SUPERUSER', 'GET', `/employees?company_id=${JOR}&pageSize=100`);
 
-    assert.equal(res.result.pagination.total, 9);
+    assert.equal(res.result.pagination.total, 12);
   });
 });

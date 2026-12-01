@@ -10,7 +10,7 @@ const PASSWORD = 'Vacaciones2026!';
 
 const ACCOUNTS = {
   SUPERUSER: 'sysadmin@grupo-jo.com',
-  USER: 'r.jimenez@thh.com.mx',
+  USER: 'r.jimenez@jo.com.mx',
   EMPLOYEE: 'j.perez@jo.com.mx',
 };
 

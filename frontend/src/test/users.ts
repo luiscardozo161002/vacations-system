@@ -51,7 +51,7 @@ export const hrUser: CurrentUser = {
   ...baseUser,
   user_id: 2,
   username: 'r.jimenez',
-  email: 'r.jimenez@thh.com.mx',
+  email: 'r.jimenez@jo.com.mx',
   review_actions: ['approve', 'reject', 'cancel'],
   role: { role_id: 2, role_code: 'USER', description: 'Usuario' },
   employee: null,

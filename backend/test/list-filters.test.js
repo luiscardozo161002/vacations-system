@@ -70,12 +70,12 @@ describe('filtros con varios valores', () => {
           .where('d.branch_id', branchId)
           .select('e.employee_id')
       ).map((row) => row.employee_id);
-    const hidalgo = await inBranch(5);
+    const hidalgo = await inBranch(1);
 
-    const employees = await get('/api/v1/employees?branch_id=5&pageSize=100');
-    const notices = await get('/api/v1/notices?branch_id=5&pageSize=100');
-    const balances = await get('/api/v1/vacation-entitlements?branch_id=5&pageSize=100');
-    const company = await get('/api/v1/employees?company_id=2&pageSize=100');
+    const employees = await get('/api/v1/employees?branch_id=1&pageSize=100');
+    const notices = await get('/api/v1/notices?branch_id=1&pageSize=100');
+    const balances = await get('/api/v1/vacation-entitlements?branch_id=1&pageSize=100');
+    const company = await get('/api/v1/employees?company_id=1&pageSize=100');
 
     assert.deepEqual(employees.result.data.map((row) => row.employee_id).sort(), [...hidalgo].sort());
     assert.ok(notices.result.data.length > 0);

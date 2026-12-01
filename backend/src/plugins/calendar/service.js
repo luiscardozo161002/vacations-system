@@ -2,7 +2,7 @@ const db = require('../../db');
 const config = require('../../config');
 const { AppError } = require('../../lib/app-error');
 const { holidaysBetween } = require('../../lib/holidays');
-const { workingDates } = require('../../lib/request-breakdown');
+const { DEFAULT_SCHEDULE, workingDates } = require('../../lib/request-breakdown');
 
 const { maxRangeDays } = config.calendar;
 
@@ -64,7 +64,7 @@ class CalendarService {
     const holidays = holidaysBetween(from, to);
     const absences = await this.findAbsences(from, to, scope);
     const schedules = await db('shift_schedules')
-      .whereIn('shift_id', [...new Set(absences.map((absence) => absence.shift_id))])
+      .whereIn('shift_id', [...new Set(absences.map((absence) => absence.shift_id).filter(Boolean))])
       .select('shift_id', 'day_of_week', 'is_working_day', 'check_in_time', 'check_out_time');
 
     return {
@@ -75,7 +75,7 @@ class CalendarService {
         .map(({ shift_id, ...absence }) => ({
           ...absence,
           dates: workingDates({
-            schedule: schedules.filter((day) => day.shift_id === shift_id),
+            schedule: shift_id ? schedules.filter((day) => day.shift_id === shift_id) : DEFAULT_SCHEDULE,
             startDate: absence.absence_start_date < from ? from : absence.absence_start_date,
             endDate: absence.absence_end_date > to ? to : absence.absence_end_date,
             holidays: holidays.map((holiday) => holiday.date),

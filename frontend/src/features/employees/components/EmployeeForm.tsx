@@ -31,11 +31,13 @@ interface EmployeeFormProps {
   onSaved: (message: string, access?: GrantedAccess) => void;
 }
 
-const toValues = (employee: Employee | null, departments: Department[], shifts: Shift[]): EmployeeValues => ({
+const NO_SHIFT = '0';
+
+const toValues = (employee: Employee | null, departments: Department[]): EmployeeValues => ({
   employee_name: employee?.employee_name ?? '',
   employee_number: employee?.employee_number ?? '',
   department_id: String(employee?.department_id ?? departments[0]?.department_id ?? ''),
-  shift_id: String(employee?.shift_id ?? shifts[0]?.shift_id ?? ''),
+  shift_id: String(employee?.shift_id ?? ''),
   start_date: employee?.start_date.slice(0, 10) ?? todayIso(),
   birth_date: employee?.birth_date?.slice(0, 10) ?? '',
   email: '',
@@ -47,7 +49,7 @@ const orgOf = (departments: Department[], departmentId: string) => {
 };
 
 export function EmployeeForm({ employee, departments, shifts, onClose, onSaved }: EmployeeFormProps) {
-  const [initial] = useState(() => toValues(employee, departments, shifts));
+  const [initial] = useState(() => toValues(employee, departments));
   const [form, setForm] = useState<EmployeeValues>(initial);
   const [editing, setEditing] = useState(!employee);
   const [submitted, setSubmitted] = useState(false);
@@ -101,7 +103,7 @@ export function EmployeeForm({ employee, departments, shifts, onClose, onSaved }
       employee_name: form.employee_name.trim(),
       employee_number: form.employee_number,
       department_id: Number(form.department_id),
-      shift_id: Number(form.shift_id),
+      shift_id: form.shift_id ? Number(form.shift_id) : null,
       start_date: form.start_date,
       birth_date: form.birth_date || undefined,
     };
@@ -190,15 +192,14 @@ export function EmployeeForm({ employee, departments, shifts, onClose, onSaved }
           fullWidth
         />
       </FormField>
-      <FormField label="Turno" htmlFor="f-shift" error={errors.shift_id}>
+      <FormField label="Turno" htmlFor="f-shift" hint="Opcional.">
         <SearchSelect
           id="f-shift"
-          options={shifts.map((shift) => ({ value: String(shift.shift_id), label: shift.shift_name }))}
-          value={form.shift_id}
-          onChange={(value) => setField('shift_id', value)}
+          options={[{ value: NO_SHIFT, label: 'Sin turno' }, ...shifts.map((shift) => ({ value: String(shift.shift_id), label: shift.shift_name }))]}
+          value={form.shift_id || NO_SHIFT}
+          onChange={(value) => setField('shift_id', value === NO_SHIFT ? '' : value)}
           placeholder="Busca un turno..."
-          invalid={Boolean(errors.shift_id)}
-          describedBy={describedBy('f-shift', undefined, errors.shift_id)}
+          describedBy={describedBy('f-shift', 'Opcional.')}
           fullWidth
         />
       </FormField>

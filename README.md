@@ -58,20 +58,20 @@ Todas las variables del backend están en [`backend/.env.example`](backend/.env.
 
 Una variable inválida detiene el arranque y nombra la variable.
 
-## Datos de prueba
+## Datos de desarrollo
 
-`npm run seed --workspace=backend` borra la base y carga empresas, sedes, empleados, usuarios, vacaciones y avisos. No corre con `NODE_ENV=production`.
+`npm run seed --workspace=backend` borra la base y carga solo JUÁREZ DE ORIENTE (JOR): sus sedes, un departamento por sede (Campeche e Hidalgo), y los empleados que haya en `backend/src/db/seed-data/jo-employees.json`, con sus saldos de vacaciones del periodo vigente calculados por antigüedad. Ese archivo tiene datos personales, por eso no está en git: se copia a mano con el formato de `jo-employees.example.json`, y sin él el seed no carga empleados. Los empleados no tienen turno ni avisos. No corre con `NODE_ENV=production`.
 
-Contraseña de todos: `Vacaciones2026!`. Solo para desarrollo.
+Contraseña de las cuentas: `Vacaciones2026!`. Solo para desarrollo.
 
 | Usuario | Correo | Rol | Empleado |
 |---|---|---|---|
 | `sysadmin` | sysadmin@grupo-jo.com | SUPERUSER | — |
-| `r.jimenez` | r.jimenez@thh.com.mx | USER | Roberto Jimenez Cruz |
-| `j.navarro` | j.navarro@jo.com.mx | EMPLOYEE | Jorge Luis Navarro |
-| `j.perez` | j.perez@jo.com.mx | EMPLOYEE | Juan Perez Lopez |
+| `r.jimenez` | r.jimenez@jo.com.mx | USER | — |
 
-`r.jimenez` atiende solo `THH_HGO` y ve 8 de los 12 empleados.
+`r.jimenez` atiende `JOR_CAMP` y `JOR_HGO`.
+
+Con `NODE_ENV=test` el seed carga en su lugar los datos ficticios de [`backend/test/seeds`](backend/test/seeds), que usan las pruebas.
 
 ## Comandos
 
@@ -82,7 +82,7 @@ Contraseña de todos: `Vacaciones2026!`. Solo para desarrollo.
 | `npm run migrate --workspace=backend` | Aplica migraciones |
 | `npm run migrate:rollback --workspace=backend` | Revierte el último batch (`-- --all` revierte todo) |
 | `npm run migrate:make --workspace=backend -- <nombre>` | Crea una migración |
-| `npm run seed --workspace=backend` | Borra e inserta los datos de prueba |
+| `npm run seed --workspace=backend` | Borra e inserta los datos de desarrollo |
 | `npm run lint --workspace=backend` | ESLint del backend |
 | `npm test --workspace=backend` | Pruebas del backend |
 | `npm run build --workspace=sdk` | Compila el SDK (`dev` en modo watch) |

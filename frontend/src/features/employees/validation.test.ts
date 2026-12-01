@@ -34,9 +34,9 @@ describe('validateEmployee', () => {
     expect(errorsFor({ employee_number: '12a4' }).employee_number).toMatch(/exactamente 4 dígitos/);
   });
 
-  it('exige departamento y turno de la lista', () => {
+  it('exige departamento de la lista pero el turno es opcional', () => {
     expect(errorsFor({ department_id: '' }).department_id).toBe('Selecciona un departamento de la lista');
-    expect(errorsFor({ shift_id: '' }).shift_id).toBe('Selecciona un turno de la lista');
+    expect(errorsFor({ shift_id: '' })).not.toHaveProperty('shift_id');
   });
 
   it('acepta hoy o una fecha anterior, pero no una posterior', () => {

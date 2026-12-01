@@ -6,7 +6,7 @@ const createServer = require('../src/server');
 const db = require('../src/db');
 
 const PASSWORD = 'Vacaciones2026!';
-const THH_HGO_EMPLOYEES = [1, 2, 3, 4, 5, 10, 11, 12];
+const JOR_CAMP_EMPLOYEES = [1, 2, 3, 4, 5, 10, 11, 12];
 const EXPLOTACION = 1;
 const EXPLOTACION_EMPLOYEES = [1, 2, 10, 11];
 
@@ -22,7 +22,7 @@ before(async () => {
   server = await createServer();
   await server.initialize();
   tokens.SUPERUSER = await login('sysadmin@grupo-jo.com');
-  tokens.USER = await login('r.jimenez@thh.com.mx');
+  tokens.USER = await login('r.jimenez@jo.com.mx');
   tokens.EMPLOYEE = await login('j.perez@jo.com.mx');
 });
 
@@ -122,7 +122,7 @@ describe('GET /calendar', () => {
   it('RH solo ve ausencias de su sede', async () => {
     const hr = await calendar('USER', iso(-45), iso(10));
 
-    assert.ok(hr.result.absences.every((absence) => THH_HGO_EMPLOYEES.includes(absence.employee_id)));
+    assert.ok(hr.result.absences.every((absence) => JOR_CAMP_EMPLOYEES.includes(absence.employee_id)));
   });
 
   it('el Empleado ve lo suyo y lo de su departamento solo si el departamento lo comparte', async () => {

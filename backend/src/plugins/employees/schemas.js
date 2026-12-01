@@ -64,7 +64,7 @@ const email = Joi.string()
 
 const fields = {
   department_id: idField('Selecciona un departamento de la lista'),
-  shift_id: idField('Selecciona un turno de la lista'),
+  shift_id: idField('Selecciona un turno de la lista').allow(null),
   employee_number: Joi.string()
     .pattern(NUMBER_PATTERN)
     .messages({
@@ -93,7 +93,7 @@ const fields = {
 
 const create = Joi.object({
   department_id: fields.department_id.required(),
-  shift_id: fields.shift_id.required(),
+  shift_id: fields.shift_id,
   employee_number: fields.employee_number.required(),
   employee_name: fields.employee_name.required(),
   start_date: fields.start_date.required(),

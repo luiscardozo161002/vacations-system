@@ -29,7 +29,7 @@ before(async () => {
   await db.seed.run();
   server = await createServer();
   await server.initialize();
-  rh = (await login('r.jimenez@thh.com.mx', PASSWORD)).result.accessToken;
+  rh = (await login('r.jimenez@jo.com.mx', PASSWORD)).result.accessToken;
 });
 
 after(async () => {
@@ -40,7 +40,7 @@ after(async () => {
 
 describe('Alta de empleado con correo', () => {
   it('crea su cuenta de Empleado con contraseña temporal de un mes', async () => {
-    const res = await newEmployee('9001', { email: 'm.lopez@thh.com.mx' });
+    const res = await newEmployee('9001', { email: 'm.lopez@jo.com.mx' });
 
     assert.equal(res.statusCode, 201);
     assert.equal(res.result.account.username, 'm.lopez');
@@ -53,8 +53,8 @@ describe('Alta de empleado con correo', () => {
   });
 
   it('obliga a cambiar la temporal y la limpia al cambiarla', async () => {
-    const created = await newEmployee('9002', { email: 'p.ruiz@thh.com.mx' });
-    const first = await login('p.ruiz@thh.com.mx', created.result.temporary_password);
+    const created = await newEmployee('9002', { email: 'p.ruiz@jo.com.mx' });
+    const first = await login('p.ruiz@jo.com.mx', created.result.temporary_password);
     assert.equal(first.statusCode, 200);
     assert.equal(first.result.must_change_password, true);
 
@@ -72,7 +72,7 @@ describe('Alta de empleado con correo', () => {
   });
 
   it('usa otro nombre de usuario si el del correo ya existe', async () => {
-    const res = await newEmployee('9003', { email: 'j.perez@thh.com.mx' });
+    const res = await newEmployee('9003', { email: 'j.perez@gmail.com' });
     assert.equal(res.result.account.username, 'j.perez2');
   });
 
@@ -93,12 +93,12 @@ describe('Alta de empleado con correo', () => {
 
 describe('Contraseña temporal vencida', () => {
   it('rechaza el login y pide acudir a RH', async () => {
-    const created = await newEmployee('9010', { email: 'v.mora@thh.com.mx' });
+    const created = await newEmployee('9010', { email: 'v.mora@jo.com.mx' });
     await db('users')
       .where('user_id', created.result.account.user_id)
       .update({ temporary_password_expires_at: new Date(Date.now() - 1000).toISOString() });
 
-    const res = await login('v.mora@thh.com.mx', created.result.temporary_password);
+    const res = await login('v.mora@jo.com.mx', created.result.temporary_password);
     assert.equal(res.statusCode, 403);
     assert.equal(res.result.error.code, 'TEMPORARY_PASSWORD_EXPIRED');
   });
@@ -112,17 +112,17 @@ describe('POST /employees/{id}/access', () => {
   });
 
   it('crea la cuenta y luego reenvía una temporal nueva', async () => {
-    const created = await call('POST', '/api/v1/employees/2/access', { email: 'm.garcia@thh.com.mx' });
+    const created = await call('POST', '/api/v1/employees/2/access', { email: 'm.garcia@jo.com.mx' });
     assert.equal(created.statusCode, 200);
-    const session = await login('m.garcia@thh.com.mx', created.result.temporary_password);
+    const session = await login('m.garcia@jo.com.mx', created.result.temporary_password);
     assert.equal(session.statusCode, 200);
 
     const renewed = await call('POST', '/api/v1/employees/2/access');
     assert.equal(renewed.statusCode, 200);
     assert.notEqual(renewed.result.temporary_password, created.result.temporary_password);
 
-    assert.equal((await login('m.garcia@thh.com.mx', created.result.temporary_password)).statusCode, 401);
-    assert.equal((await login('m.garcia@thh.com.mx', renewed.result.temporary_password)).statusCode, 200);
+    assert.equal((await login('m.garcia@jo.com.mx', created.result.temporary_password)).statusCode, 401);
+    assert.equal((await login('m.garcia@jo.com.mx', renewed.result.temporary_password)).statusCode, 200);
 
     const refresh = await call('POST', '/api/v1/auth/refresh', { refreshToken: session.result.refreshToken }, null);
     assert.equal(refresh.statusCode, 401);
@@ -130,7 +130,7 @@ describe('POST /employees/{id}/access', () => {
 
   it('el detalle del empleado muestra su cuenta', async () => {
     const res = await call('GET', '/api/v1/employees/2');
-    assert.equal(res.result.account.email, 'm.garcia@thh.com.mx');
+    assert.equal(res.result.account.email, 'm.garcia@jo.com.mx');
     assert.equal(res.result.account.must_change_password, true);
   });
 
@@ -147,14 +147,14 @@ describe('POST /employees/{id}/access', () => {
 
   it('no envía acceso a empleados eliminados', async () => {
     await db('employees').where('employee_id', 3).update({ status: 'inactive' });
-    const res = await call('POST', '/api/v1/employees/3/access', { email: 'c.ramirez@thh.com.mx' });
+    const res = await call('POST', '/api/v1/employees/3/access', { email: 'c.ramirez@jo.com.mx' });
     await db('employees').where('employee_id', 3).update({ status: 'active' });
     assert.equal(res.statusCode, 404);
   });
 
   it('un Empleado no puede enviar accesos', async () => {
     const employee = (await login('j.perez@jo.com.mx', PASSWORD)).result.accessToken;
-    const res = await call('POST', '/api/v1/employees/4/access', { email: 'a.torres@thh.com.mx' }, employee);
+    const res = await call('POST', '/api/v1/employees/4/access', { email: 'a.torres@jo.com.mx' }, employee);
     assert.equal(res.statusCode, 403);
   });
 });

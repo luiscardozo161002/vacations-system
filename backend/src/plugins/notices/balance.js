@@ -1,5 +1,6 @@
 const { AppError } = require('../../lib/app-error');
 const {
+  DEFAULT_SCHEDULE,
   computeRequestBreakdown,
   shiftDailyHours,
   workHoursOn,
@@ -15,7 +16,8 @@ class NoticeBalance {
       .first('employee_id', 'shift_id', trx.raw("(start_date + INTERVAL '1 year')::date > CURRENT_DATE AS under_one_year"));
   }
 
-  findSchedule(trx, shiftId) {
+  async findSchedule(trx, shiftId) {
+    if (!shiftId) return DEFAULT_SCHEDULE;
     return trx('shift_schedules')
       .where('shift_id', shiftId)
       .select('day_of_week', 'is_working_day', 'check_in_time', 'check_out_time');

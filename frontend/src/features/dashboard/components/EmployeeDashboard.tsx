@@ -29,7 +29,7 @@ export function EmployeeDashboard() {
     <>
       <PageHeader
         title={`Hola, ${profile.employee_name.split(' ')[0]}`}
-        subtitle={`${profile.department_name} · ${profile.shift_name}`}
+        subtitle={[profile.department_name, profile.shift_name].filter(Boolean).join(' · ')}
       >
         <Button onClick={() => navigate('/solicitudes')}>
           <Icon name="plus" /> Nueva solicitud
@@ -42,7 +42,7 @@ export function EmployeeDashboard() {
         </CardHeader>
         <KeyValueGrid>
           <KeyValue label="Departamento">{profile.department_name}</KeyValue>
-          <KeyValue label="Turno">{profile.shift_name}</KeyValue>
+          <KeyValue label="Turno">{profile.shift_name ?? 'Sin turno'}</KeyValue>
           <KeyValue label="Fecha de ingreso">{formatDate(profile.start_date)}</KeyValue>
           <KeyValue label="Antigüedad">{profile.years_of_service} año{profile.years_of_service === 1 ? '' : 's'}</KeyValue>
         </KeyValueGrid>

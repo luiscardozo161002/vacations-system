@@ -34,7 +34,7 @@ before(async () => {
   await db.seed.run();
   server = await createServer();
   await server.initialize();
-  tokens.USER = await login('r.jimenez@thh.com.mx');
+  tokens.USER = await login('r.jimenez@jo.com.mx');
   tokens.JUAN = await login('j.perez@jo.com.mx');
 });
 

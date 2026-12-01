@@ -30,7 +30,7 @@ const tokenFor = async (email) => {
 
 describe('POST /auth/login', () => {
   it('inicia sesion con correo y contraseña', async () => {
-    const res = await login({ email: 'r.jimenez@thh.com.mx', password: PASSWORD });
+    const res = await login({ email: 'r.jimenez@jo.com.mx', password: PASSWORD });
 
     assert.equal(res.statusCode, 200);
     assert.ok(res.result.accessToken);
@@ -44,7 +44,7 @@ describe('POST /auth/login', () => {
   });
 
   it('rechaza una contraseña incorrecta', async () => {
-    const res = await login({ email: 'r.jimenez@thh.com.mx', password: 'incorrecta' });
+    const res = await login({ email: 'r.jimenez@jo.com.mx', password: 'incorrecta' });
 
     assert.equal(res.statusCode, 401);
     assert.equal(res.result.error.code, 'INVALID_CREDENTIALS');
@@ -91,7 +91,7 @@ describe('rutas protegidas', () => {
   });
 
   it('responde 200 con un token valido', async () => {
-    const token = await tokenFor('r.jimenez@thh.com.mx');
+    const token = await tokenFor('r.jimenez@jo.com.mx');
     const res = await server.inject({ url: '/api/v1/employees', headers: { authorization: `Bearer ${token}` } });
 
     assert.equal(res.statusCode, 200);
@@ -101,7 +101,7 @@ describe('rutas protegidas', () => {
 
 describe('GET /auth/me', () => {
   it('devuelve el rol, el empleado vinculado y los permisos', async () => {
-    const token = await tokenFor('r.jimenez@thh.com.mx');
+    const token = await tokenFor('r.jimenez@jo.com.mx');
     const res = await server.inject({ url: '/api/v1/auth/me', headers: { authorization: `Bearer ${token}` } });
 
     assert.equal(res.statusCode, 200);

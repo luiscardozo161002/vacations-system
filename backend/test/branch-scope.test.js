@@ -6,9 +6,9 @@ const createServer = require('../src/server');
 const db = require('../src/db');
 
 const PASSWORD = 'Vacaciones2026!';
-const THH_HGO = 5;
+const JOR_CAMP = 1;
 const JOR_HGO = 3;
-const THH_HGO_EMPLOYEES = [1, 2, 3, 4, 5, 10, 11, 12];
+const JOR_CAMP_EMPLOYEES = [1, 2, 3, 4, 5, 10, 11, 12];
 const JOR_HGO_EMPLOYEE = 6;
 const JOR_HGO_DEPARTMENT = 3;
 
@@ -24,7 +24,7 @@ before(async () => {
   server = await createServer();
   await server.initialize();
   tokens.SUPERUSER = await login('sysadmin@grupo-jo.com');
-  tokens.USER = await login('r.jimenez@thh.com.mx');
+  tokens.USER = await login('r.jimenez@jo.com.mx');
   tokens.EMPLOYEE = await login('j.perez@jo.com.mx');
 });
 
@@ -40,7 +40,7 @@ const ids = (res, column) => res.result.data.map((row) => row[column]);
 
 describe('Alcance por sede', () => {
   it('el Superusuario ve todas las sedes y empleados', async () => {
-    assert.equal((await call('SUPERUSER', 'GET', '/branches')).result.pagination.total, 7);
+    assert.equal((await call('SUPERUSER', 'GET', '/branches')).result.pagination.total, 3);
     assert.equal((await call('SUPERUSER', 'GET', '/employees?pageSize=100')).result.pagination.total, 12);
   });
 
@@ -49,20 +49,20 @@ describe('Alcance por sede', () => {
 
     assert.deepEqual(
       res.result.branches.map((branch) => branch.code),
-      ['THH_HGO']
+      ['JOR_CAMP']
     );
   });
 
   it('el Usuario solo ve su sede, su empresa y sus departamentos', async () => {
-    assert.deepEqual(ids(await call('USER', 'GET', '/branches'), 'branch_id'), [THH_HGO]);
-    assert.deepEqual(ids(await call('USER', 'GET', '/companies'), 'folio'), ['THH']);
+    assert.deepEqual(ids(await call('USER', 'GET', '/branches'), 'branch_id'), [JOR_CAMP]);
+    assert.deepEqual(ids(await call('USER', 'GET', '/companies'), 'folio'), ['JOR']);
     assert.deepEqual(ids(await call('USER', 'GET', '/departments'), 'department_id'), [1, 2, 8]);
   });
 
   it('el Usuario solo lista empleados de su sede', async () => {
     const res = await call('USER', 'GET', '/employees?pageSize=100');
 
-    assert.deepEqual(ids(res, 'employee_id'), THH_HGO_EMPLOYEES);
+    assert.deepEqual(ids(res, 'employee_id'), JOR_CAMP_EMPLOYEES);
   });
 
   it('el Usuario recibe 404 al leer o editar un empleado de otra sede', async () => {
@@ -83,25 +83,25 @@ describe('Alcance por sede', () => {
     const balances = await call('USER', 'GET', '/vacation-entitlements?pageSize=100');
 
     assert.ok(notices.result.data.length > 0);
-    assert.ok(ids(notices, 'employee_id').every((id) => THH_HGO_EMPLOYEES.includes(id)));
-    assert.ok(ids(balances, 'employee_id').every((id) => THH_HGO_EMPLOYEES.includes(id)));
+    assert.ok(ids(notices, 'employee_id').every((id) => JOR_CAMP_EMPLOYEES.includes(id)));
+    assert.ok(ids(balances, 'employee_id').every((id) => JOR_CAMP_EMPLOYEES.includes(id)));
   });
 
   it('al asignar otra sede al Usuario, su siguiente token la incluye', async () => {
-    const assigned = await call('SUPERUSER', 'PUT', '/users/2/branches', { branch_ids: [THH_HGO, JOR_HGO] });
+    const assigned = await call('SUPERUSER', 'PUT', '/users/2/branches', { branch_ids: [JOR_CAMP, JOR_HGO] });
     assert.deepEqual(
       assigned.result.map((branch) => branch.code),
-      ['JOR_HGO', 'THH_HGO']
+      ['JOR_CAMP', 'JOR_HGO']
     );
 
-    const token = await login('r.jimenez@thh.com.mx');
+    const token = await login('r.jimenez@jo.com.mx');
     const res = await server.inject({
       url: `/api/v1/employees/${JOR_HGO_EMPLOYEE}`,
       headers: { authorization: `Bearer ${token}` },
     });
     assert.equal(res.statusCode, 200);
 
-    await call('SUPERUSER', 'PUT', '/users/2/branches', { branch_ids: [THH_HGO] });
+    await call('SUPERUSER', 'PUT', '/users/2/branches', { branch_ids: [JOR_CAMP] });
   });
 });
 

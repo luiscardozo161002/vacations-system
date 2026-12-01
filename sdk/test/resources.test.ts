@@ -134,7 +134,7 @@ describe('rutas especiales', () => {
     await sdk.dashboard.me();
     await sdk.notifications.list();
     await sdk.employees.grantAccess(4);
-    await sdk.employees.grantAccess(4, 'a.torres@thh.com.mx');
+    await sdk.employees.grantAccess(4, 'a.torres@jo.com.mx');
     await sdk.employees.exportCsv({ status: 'active', department_id: 2 });
     await sdk.notifications.markAllRead();
     await sdk.vacationEntitlements.generate('2027-08-01');
@@ -163,7 +163,7 @@ describe('rutas especiales', () => {
       'GET /api/v1/vacation-entitlements?search=perez&branch_id=5&company_id=2',
     ]);
     assert.deepEqual(calls[1].body, { branch_ids: [5, 3] });
-    assert.deepEqual(calls[11].body, { email: 'a.torres@thh.com.mx' });
+    assert.deepEqual(calls[11].body, { email: 'a.torres@jo.com.mx' });
     assert.deepEqual(calls[16].body, { theme: 'dark', window_alpha: 0.8 });
   });
 });

@@ -64,6 +64,23 @@ const shiftDailyHours = (schedule) => {
   return toHours(firstWorkingDay.check_out_time) - toHours(firstWorkingDay.check_in_time);
 };
 
+const DEFAULT_CHECK_IN_HOUR = 7;
+const DEFAULT_WORKING_WEEKDAYS = 6;
+const WEEKDAYS = 7;
+
+const toClock = (hours) =>
+  `${String(Math.floor(hours)).padStart(2, '0')}:${String(Math.round((hours % 1) * 60)).padStart(2, '0')}`;
+
+const DEFAULT_SCHEDULE = Array.from({ length: WEEKDAYS }, (_, index) => {
+  const working = index < DEFAULT_WORKING_WEEKDAYS;
+  return {
+    day_of_week: index + 1,
+    is_working_day: working,
+    check_in_time: working ? toClock(DEFAULT_CHECK_IN_HOUR) : null,
+    check_out_time: working ? toClock(DEFAULT_CHECK_IN_HOUR + defaultDailyHours) : null,
+  };
+});
+
 const computeRequestBreakdown = ({
   schedule,
   startDate,
@@ -117,4 +134,12 @@ const computeRequestBreakdown = ({
   };
 };
 
-module.exports = { computeRequestBreakdown, shiftDailyHours, workingDates, workHoursOn, workingWeekdays };
+module.exports = {
+  DEFAULT_SCHEDULE,
+  DEFAULT_WORKING_WEEKDAYS,
+  computeRequestBreakdown,
+  shiftDailyHours,
+  workingDates,
+  workHoursOn,
+  workingWeekdays,
+};

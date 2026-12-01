@@ -48,7 +48,7 @@ class EmployeeRepository extends CrudRepository {
     return query
       .join('departments as d', 'd.department_id', 'employees.department_id')
       .join('branches as b', 'b.branch_id', 'd.branch_id')
-      .join('shifts as s', 's.shift_id', 'employees.shift_id')
+      .leftJoin('shifts as s', 's.shift_id', 'employees.shift_id')
       .leftJoin('users as u', 'u.employee_id', 'employees.employee_id')
       .orderBy(orderFor(scope))
       .select(

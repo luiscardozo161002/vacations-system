@@ -5,6 +5,7 @@ const DataScope = require('../../lib/data-scope');
 const notices = require('../notices/service');
 const entitlements = require('../vacation-entitlements/service');
 const { holidaysBetween } = require('../../lib/holidays');
+const { DEFAULT_WORKING_WEEKDAYS } = require('../../lib/request-breakdown');
 
 const { upcomingDays, listLimit, myListLimit } = config.dashboard;
 const TODAY = db.raw('CURRENT_DATE');
@@ -113,10 +114,12 @@ class DashboardService {
 
     const row = await this.scopedNotices(scope)
       .join('employees as e', 'e.employee_id', 'n.employee_id')
-      .join('shift_schedules as ss', (join) =>
+      .leftJoin('shift_schedules as ss', (join) =>
         join.on('ss.shift_id', 'e.shift_id').andOn('ss.day_of_week', db.raw('EXTRACT(ISODOW FROM CURRENT_DATE)'))
       )
-      .where('ss.is_working_day', true)
+      .whereRaw('COALESCE(ss.is_working_day, e.shift_id IS NULL AND EXTRACT(ISODOW FROM CURRENT_DATE) <= ?)', [
+        DEFAULT_WORKING_WEEKDAYS,
+      ])
       .where('n.status', 'approved')
       .where('n.absence_start_date', '<=', TODAY)
       .where('n.absence_end_date', '>=', TODAY)
@@ -165,7 +168,7 @@ class DashboardService {
   findMyProfile(employeeId) {
     return db('employees as e')
       .join('departments as d', 'd.department_id', 'e.department_id')
-      .join('shifts as s', 's.shift_id', 'e.shift_id')
+      .leftJoin('shifts as s', 's.shift_id', 'e.shift_id')
       .where('e.employee_id', employeeId)
       .first(
         'e.employee_id',
