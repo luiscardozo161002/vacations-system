@@ -126,10 +126,6 @@ export function CalendarPage() {
             })}
           </div>
         </div>
-        <p className="mt-3 text-xs text-muted">
-          Cada persona tiene su propio color. El borde punteado marca una solicitud pendiente de aprobación; sábado y domingo
-          se distinguen por su fondo.
-        </p>
       </Card>
     </>
   );

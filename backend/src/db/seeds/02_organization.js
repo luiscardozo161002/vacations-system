@@ -46,8 +46,8 @@ const SHIFT_SCHEDULES = [
 ];
 
 const DEPARTMENTS = [
-  { department_id: 1, branch_id: 1, code: 'JOSC', department_name: 'JO Sucursal Campeche', status: 'active' },
-  { department_id: 2, branch_id: 3, code: 'JOSH', department_name: 'JO Sucursal Hidalgo', status: 'active' },
+  { department_id: 1, branch_id: 1, code: 'JOSC', department_name: 'JO Campeche', status: 'active' },
+  { department_id: 2, branch_id: 3, code: 'JOSH', department_name: 'JO Hidalgo', status: 'active' },
 ];
 
 const DEPARTMENT_BY_BRANCH = { Campeche: 1, Hidalgo: 2 };
