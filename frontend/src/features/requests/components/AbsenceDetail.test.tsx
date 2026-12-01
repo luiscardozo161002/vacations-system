@@ -22,6 +22,7 @@ const pendingRequest: Notice = {
   absence_start_time: null,
   absence_end_time: null,
   remarks: null,
+  skip_saturdays: true,
   days_taken: 2,
   hours_taken: 0,
   entitlement_id: null,

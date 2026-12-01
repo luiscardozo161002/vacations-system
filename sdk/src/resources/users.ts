@@ -45,7 +45,7 @@ export interface CreateUserInput {
 
 export type UpdateUserInput = Partial<CreateUserInput>;
 
-export type AssignedBranch = Omit<UserBranch, 'company_name'>;
+export type AssignedBranch = Omit<UserBranch, 'company_name' | 'company_logo'>;
 
 export class UsersResource extends CrudResource<User, ListUsersParams, CreateUserInput, UpdateUserInput> {
   constructor(http: HttpClient) {
