@@ -25,7 +25,12 @@ const passwordResetRequest = Joi.object({
   email: Joi.string().email().max(120).required(),
 }).unknown(false);
 
-const updateMe = Joi.object({
+const passwordResetConfirm = Joi.object({
+  token: Joi.string().max(200).required(),
+  newPassword: Joi.string().min(minLength).max(maxLength).required(),
+}).unknown(false);
+
+const updateMe =Joi.object({
   username: Joi.string().max(50),
   email: Joi.string().email().max(120),
 })
@@ -42,6 +47,7 @@ module.exports = {
   refresh,
   logout,
   passwordResetRequest,
+  passwordResetConfirm,
   updateMe,
   changePassword,
 };
