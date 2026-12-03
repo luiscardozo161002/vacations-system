@@ -7,16 +7,32 @@ const password = require('../../lib/password');
 const opaqueTokens = require('../../lib/tokens');
 const config = require('../../config');
 const temporaryPassword = require('../../lib/temporary-password');
+const mailer = require('../../lib/mailer');
 
 const addSeconds = (seconds) => new Date(Date.now() + seconds * 1000).toISOString();
 const addMinutes = (minutes) => addSeconds(minutes * 60);
-const addHours = (hours) => addSeconds(hours * 3600);
 const addDays = (days) => addSeconds(days * 86400);
 
 const inactiveAccount = () => new AppError('ACCOUNT_INACTIVE', 'El usuario no está activo');
 const invalidRefreshToken = () => new AppError('INVALID_REFRESH_TOKEN', 'La sesión no es válida o expiró');
-const invalidResetToken = () => new AppError('INVALID_RESET_TOKEN', 'El código de restablecimiento no es válido o expiró');
 const invalidCurrentPassword = () => new AppError('INVALID_CURRENT_PASSWORD', 'La contraseña actual no es correcta');
+const dateOf = (value) => new Date(value).toLocaleDateString('es-MX', { timeZone: config.timeZone });
+
+const recoveryEmail = (user, plainPassword, expiresAt) => ({
+  to: user.email,
+  subject: 'Tu contraseña temporal del Sistema de Vacaciones',
+  text: [
+    `Hola ${user.username},`,
+    '',
+    'Recibimos una solicitud para recuperar tu acceso al Sistema de Vacaciones. Tu contraseña temporal es:',
+    '',
+    plainPassword,
+    '',
+    `Inicia sesión con ella antes del ${dateOf(expiresAt)}. El sistema te pedirá crear una nueva contraseña.`,
+    'Si no la solicitaste, avisa a Recursos Humanos.',
+  ].join('\n'),
+});
+
 const invalidCredentials = () => new AppError('INVALID_CREDENTIALS', 'Usuario o contraseña incorrectos');
 
 class AuthService {
@@ -148,69 +164,49 @@ class AuthService {
     }
   }
 
-  issueResetToken(userId, email, context) {
+  issueTemporaryPassword(userId, email, context) {
     return db.transaction(async (trx) => {
       const user = await this.repository.lockUser(userId, trx);
-      if (user?.email !== email || user.status === 'inactive') return undefined;
+      if (user?.email !== email || user.status === 'inactive') return;
+      if (await this.repository.hasRecentResetRequest(userId, trx)) return;
 
-      const token = opaqueTokens.generate();
+      const issued = await temporaryPassword.issue();
+      await this.replacePassword(
+        userId,
+        { ...issued.fields, failed_login_attempts: 0, status: 'active', locked_until: null },
+        trx
+      );
       await this.repository.createPasswordResetToken(
         {
           user_id: userId,
-          token_hash: opaqueTokens.hash(token),
-          expires_at: addHours(config.auth.passwordResetTtlHours),
+          token_hash: opaqueTokens.hash(issued.plain),
+          expires_at: addMinutes(config.auth.passwordResetCooldownMinutes),
         },
         trx
       );
       await this.repository.logAuditEvent(userId, 'PASSWORD_RESET_REQUESTED', context, trx);
-      return token;
+      await mailer.send(recoveryEmail(user, issued.plain, issued.fields.temporary_password_expires_at));
     });
   }
 
   async requestPasswordReset({ email }, context) {
     const user = await this.repository.findUserByEmail(email);
-    const token = user ? await this.issueResetToken(user.user_id, email, context) : undefined;
+    if (user && mailer.canDeliver) {
+      await this.issueTemporaryPassword(user.user_id, email, context).catch((err) =>
+        console.error('Could not send the temporary password', err)
+      );
+    }
 
-    return {
-      message: 'Si el correo existe, se generó un código de restablecimiento',
-      ...(token && ['development', 'test'].includes(config.env) && { devToken: token }),
-    };
+    return { message: 'Si el correo está registrado, te enviamos una contraseña temporal' };
   }
 
-  async replacePassword(userId, passwordHash, fields, trx) {
+  async replacePassword(userId, fields, trx) {
     await this.repository.updateUser(
       userId,
-      {
-        password_hash: passwordHash,
-        must_change_password: false,
-        temporary_password_expires_at: null,
-        ...fields,
-      },
+      { must_change_password: false, temporary_password_expires_at: null, ...fields },
       trx
     );
-    await this.repository.invalidateResetTokensForUser(userId, trx);
     await this.repository.revokeAllSessionsForUser(userId, trx);
-  }
-
-  async confirmPasswordReset({ token, newPassword }, context) {
-    const resetRow = await this.repository.findActiveResetTokenByHash(opaqueTokens.hash(token));
-    if (!resetRow) throw invalidResetToken();
-
-    const newHash = await password.hash(newPassword);
-    return db.transaction(async (trx) => {
-      const user = await this.repository.lockUser(resetRow.user_id, trx);
-      if (!user || user.status === 'inactive') throw invalidResetToken();
-      if (!(await this.repository.markResetTokenUsed(resetRow.token_id, trx))) throw invalidResetToken();
-
-      await this.replacePassword(
-        user.user_id,
-        newHash,
-        { failed_login_attempts: 0, status: 'active', locked_until: null },
-        trx
-      );
-      await this.repository.logAuditEvent(user.user_id, 'PASSWORD_RESET_COMPLETED', context, trx);
-      return { message: 'Contraseña actualizada' };
-    });
   }
 
   async getMe(userId) {
@@ -267,7 +263,7 @@ class AuthService {
       if (current?.status !== 'active') throw inactiveAccount();
       if (current.password_hash !== user.password_hash) throw invalidCurrentPassword();
 
-      await this.replacePassword(userId, newHash, {}, trx);
+      await this.replacePassword(userId, { password_hash: newHash }, trx);
       const tokens = await this.issueTokens(current, context, trx);
       await this.repository.logAuditEvent(userId, 'PASSWORD_CHANGED', context, trx);
       return tokens;

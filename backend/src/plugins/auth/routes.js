@@ -25,15 +25,9 @@ class AuthRoutes extends ApiRoutes {
       this.logoutRoute(),
       this.publicRoute(
         'password-reset/request',
-        'Request a password reset token for an email',
+        'Email a temporary password to the owner of an email address',
         (request) => this.service.requestPasswordReset(request.payload, auditLog.requestContext(request)),
         this.schemas.passwordResetRequest
-      ),
-      this.publicRoute(
-        'password-reset/confirm',
-        'Confirm a password reset with a new password',
-        (request) => this.service.confirmPasswordReset(request.payload, auditLog.requestContext(request)),
-        this.schemas.passwordResetConfirm
       ),
       this.meRoute(),
       this.updateMeRoute(),

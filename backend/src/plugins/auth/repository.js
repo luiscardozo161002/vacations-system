@@ -127,20 +127,9 @@ class AuthRepository {
     return PasswordResetToken.query(trx).insert(data);
   }
 
-  activeResetTokens(trx) {
-    return PasswordResetToken.query(trx).whereNull('used_at').where('expires_at', '>', new Date());
-  }
-
-  findActiveResetTokenByHash(tokenHash) {
-    return this.activeResetTokens().where('token_hash', tokenHash).first('token_id', 'user_id');
-  }
-
-  markResetTokenUsed(tokenId, trx) {
-    return this.activeResetTokens(trx).findById(tokenId).patch({ used_at: new Date() });
-  }
-
-  invalidateResetTokensForUser(userId, trx) {
-    return this.activeResetTokens(trx).where('user_id', userId).patch({ used_at: new Date() });
+  async hasRecentResetRequest(userId, trx) {
+    const request = await PasswordResetToken.query(trx).where('user_id', userId).where('expires_at', '>', new Date()).first('token_id');
+    return Boolean(request);
   }
 
   logAuditEvent(userId, eventType, { ip, userAgent, requestId, metadata } = {}, trx) {
