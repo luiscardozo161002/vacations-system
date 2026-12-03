@@ -10,7 +10,7 @@ import { LinkButton } from '../components/atoms/LinkButton';
 import { LoginCard } from '../layouts/LoginCard';
 import { FieldError, FieldHint } from '../components/atoms/FieldText';
 
-type View = 'login' | 'request' | 'confirm';
+type View = 'login' | 'request';
 
 const LOGIN_ERRORS: Record<string, string> = {
   INVALID_CREDENTIALS: 'Correo o contraseña incorrectos.',
@@ -28,9 +28,6 @@ export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(true);
-  const [token, setToken] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(notice);
   const [submitting, setSubmitting] = useState(false);
@@ -58,27 +55,14 @@ export function LoginPage() {
 
   const handleRequest = submit(async () => {
     const result = await sdk.auth.requestPasswordReset(email.trim());
-    setToken(result.devToken ?? '');
-    setView('confirm');
-    setMessage('Si el correo está registrado, se generó un código de restablecimiento.');
-  }, getErrorMessage);
-
-  const confirmReset = submit(async () => {
-    await sdk.auth.confirmPasswordReset({ token: token.trim(), newPassword });
     setPassword('');
     setView('login');
-    setMessage('Contraseña actualizada. Ya puedes iniciar sesión.');
+    setMessage(`${result.message}. Úsala para iniciar sesión y el sistema te pedirá crear una nueva.`);
   }, getErrorMessage);
-
-  const handleConfirm = (e: FormEvent) => {
-    if (newPassword === confirmPassword) return confirmReset(e);
-    e.preventDefault();
-    setError('Las contraseñas no coinciden.');
-  };
 
   if (view === 'request') {
     return (
-      <LoginCard title="Restablecer contraseña" subtitle="Escribe tu correo para generar un código de restablecimiento.">
+      <LoginCard title="Recuperar contraseña" subtitle="Escribe tu correo y te enviaremos una contraseña temporal.">
         <form onSubmit={handleRequest}>
           <TextField
             id="reset-email"
@@ -94,46 +78,7 @@ export function LoginPage() {
             <LinkButton onClick={() => goTo('login')}>Volver a iniciar sesión</LinkButton>
           </div>
           <Button type="submit" className="w-full" disabled={submitting}>
-            Generar código
-          </Button>
-        </form>
-      </LoginCard>
-    );
-  }
-
-  if (view === 'confirm') {
-    return (
-      <LoginCard title="Nueva contraseña" subtitle="Escribe el código de restablecimiento y tu nueva contraseña.">
-        <form onSubmit={handleConfirm}>
-          {message && <FieldHint role="status" className="mb-4">{message}</FieldHint>}
-          <TextField id="reset-token" label="Código" value={token} onChange={setToken} required />
-          <TextField
-            id="reset-password"
-            label="Nueva contraseña"
-            type="password"
-            autoComplete="new-password"
-            minLength={8}
-            maxLength={100}
-            value={newPassword}
-            onChange={setNewPassword}
-            required
-            hint="Mínimo 8 caracteres."
-          />
-          <TextField
-            id="reset-password-confirm"
-            label="Confirmar contraseña"
-            type="password"
-            autoComplete="new-password"
-            value={confirmPassword}
-            onChange={setConfirmPassword}
-            required
-          />
-          {error && <FieldError>{error}</FieldError>}
-          <div className="mt-1 mb-5 flex items-center justify-between text-sm">
-            <LinkButton onClick={() => goTo('login')}>Volver a iniciar sesión</LinkButton>
-          </div>
-          <Button type="submit" className="w-full" disabled={submitting}>
-            Guardar contraseña
+            Enviar contraseña temporal
           </Button>
         </form>
       </LoginCard>
