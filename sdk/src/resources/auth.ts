@@ -67,6 +67,11 @@ export interface ChangePasswordInput {
   newPassword: string;
 }
 
+export interface PasswordResetConfirmInput {
+  token: string;
+  newPassword: string;
+}
+
 export interface PasswordResetRequestResult {
   message: string;
 }
@@ -121,6 +126,14 @@ export class AuthResource extends ApiResource {
     return this.http.request<PasswordResetRequestResult>(`${this.path}/password-reset/request`, {
       method: 'POST',
       body: { email },
+      auth: false,
+    });
+  }
+
+  confirmPasswordReset(input: PasswordResetConfirmInput): Promise<{ message: string }> {
+    return this.http.request<{ message: string }>(`${this.path}/password-reset/confirm`, {
+      method: 'POST',
+      body: input,
       auth: false,
     });
   }

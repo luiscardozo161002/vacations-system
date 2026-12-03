@@ -18,7 +18,10 @@ import { AuditPage } from './pages/AuditPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { LoginPage } from './pages/LoginPage';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
+import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { useAuth } from './contexts/auth-context';
+
+const RESET_PASSWORD_PATH = '/restablecer-contrasena';
 
 const PAGES: Record<string, ReactNode> = {
   '/dashboard': <DashboardPage />,
@@ -41,6 +44,7 @@ function App() {
   const { status, user, can } = useAuth();
 
   if (status === 'loading') return null;
+  if (window.location.pathname === RESET_PASSWORD_PATH) return <ResetPasswordPage />;
   if (status === 'anonymous') return <LoginPage />;
   if (user?.must_change_password) return <ChangePasswordPage />;
 
