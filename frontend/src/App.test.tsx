@@ -8,7 +8,14 @@ import { queryClient } from './services/query-client';
 import { employeeUser, hrUser } from './test/users';
 
 const { auth, sessionEvents } = vi.hoisted(() => ({
-  auth: { isAuthenticated: vi.fn(), login: vi.fn(), me: vi.fn(), logout: vi.fn() },
+  auth: {
+    isAuthenticated: vi.fn(),
+    login: vi.fn(),
+    me: vi.fn(),
+    logout: vi.fn(),
+    requestPasswordReset: vi.fn(),
+    confirmPasswordReset: vi.fn(),
+  },
   sessionEvents: new EventTarget(),
 }));
 
@@ -123,5 +130,67 @@ describe('Menú según el rol', () => {
 
     await waitFor(() => expect(window.location.pathname).toBe('/dashboard'));
     expect(menu()).not.toContain('Usuarios');
+  });
+});
+
+describe('Recuperación de contraseña', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    auth.isAuthenticated.mockReturnValue(false);
+  });
+
+  it('pide el enlace por correo y regresa al inicio de sesión con el aviso', async () => {
+    auth.requestPasswordReset.mockResolvedValue({ message: 'Si el correo está registrado, te enviamos un enlace para restablecer tu contraseña' });
+    renderApp();
+
+    fireEvent.click(screen.getByRole('button', { name: '¿Olvidaste tu contraseña?' }));
+    fireEvent.change(screen.getByLabelText('Correo electrónico'), { target: { value: 'j.perez@jo.com.mx' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar enlace' }));
+
+    expect(await screen.findByText(/te enviamos un enlace para restablecer tu contraseña/)).toBeTruthy();
+    expect(auth.requestPasswordReset).toHaveBeenCalledWith('j.perez@jo.com.mx');
+    expect(screen.getByRole('button', { name: 'Entrar' })).toBeTruthy();
+  });
+
+  it('abre el formulario desde el enlace del correo y guarda la nueva contraseña con su token', async () => {
+    auth.confirmPasswordReset.mockResolvedValue({ message: 'Contraseña actualizada' });
+    renderApp('/restablecer-contrasena?token=abc123');
+
+    fireEvent.change(screen.getByLabelText('Nueva contraseña'), { target: { value: 'ClaveNueva2026' } });
+    fireEvent.change(screen.getByLabelText('Confirmar contraseña'), { target: { value: 'ClaveNueva2026' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar contraseña' }));
+
+    expect(await screen.findByText('Contraseña actualizada')).toBeTruthy();
+    expect(auth.confirmPasswordReset).toHaveBeenCalledWith({ token: 'abc123', newPassword: 'ClaveNueva2026' });
+  });
+
+  it('no envía nada si las contraseñas no coinciden', async () => {
+    renderApp('/restablecer-contrasena?token=abc123');
+
+    fireEvent.change(screen.getByLabelText('Nueva contraseña'), { target: { value: 'ClaveNueva2026' } });
+    fireEvent.change(screen.getByLabelText('Confirmar contraseña'), { target: { value: 'OtraClave2026' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar contraseña' }));
+
+    expect(await screen.findByText('Las contraseñas no coinciden.')).toBeTruthy();
+    expect(auth.confirmPasswordReset).not.toHaveBeenCalled();
+  });
+
+  it('muestra el error del servidor cuando el enlace venció', async () => {
+    auth.confirmPasswordReset.mockRejectedValue(
+      new SdkHttpError(401, { error: { code: 'INVALID_RESET_TOKEN', message: 'El enlace de restablecimiento no es válido o expiró' } }),
+    );
+    renderApp('/restablecer-contrasena?token=viejo');
+
+    fireEvent.change(screen.getByLabelText('Nueva contraseña'), { target: { value: 'ClaveNueva2026' } });
+    fireEvent.change(screen.getByLabelText('Confirmar contraseña'), { target: { value: 'ClaveNueva2026' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar contraseña' }));
+
+    expect(await screen.findByText('El enlace de restablecimiento no es válido o expiró')).toBeTruthy();
+  });
+
+  it('avisa cuando el enlace llega sin token', () => {
+    renderApp('/restablecer-contrasena');
+
+    expect(screen.getByText('Enlace no válido')).toBeTruthy();
   });
 });

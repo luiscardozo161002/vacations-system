@@ -57,12 +57,12 @@ export function LoginPage() {
     const result = await sdk.auth.requestPasswordReset(email.trim());
     setPassword('');
     setView('login');
-    setMessage(`${result.message}. Úsala para iniciar sesión y el sistema te pedirá crear una nueva.`);
+    setMessage(`${result.message}.`);
   }, getErrorMessage);
 
   if (view === 'request') {
     return (
-      <LoginCard title="Recuperar contraseña" subtitle="Escribe tu correo y te enviaremos una contraseña temporal.">
+      <LoginCard title="Recuperar contraseña" subtitle="Escribe tu correo y te enviaremos un enlace para restablecerla.">
         <form onSubmit={handleRequest}>
           <TextField
             id="reset-email"
@@ -78,7 +78,7 @@ export function LoginPage() {
             <LinkButton onClick={() => goTo('login')}>Volver a iniciar sesión</LinkButton>
           </div>
           <Button type="submit" className="w-full" disabled={submitting}>
-            Enviar contraseña temporal
+            Enviar enlace
           </Button>
         </form>
       </LoginCard>

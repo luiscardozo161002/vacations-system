@@ -8,6 +8,7 @@ const opaqueTokens = require('../../lib/tokens');
 const config = require('../../config');
 const temporaryPassword = require('../../lib/temporary-password');
 const mailer = require('../../lib/mailer');
+const { resetEmail } = require('./reset-email');
 
 const addSeconds = (seconds) => new Date(Date.now() + seconds * 1000).toISOString();
 const addMinutes = (minutes) => addSeconds(minutes * 60);
@@ -16,22 +17,8 @@ const addDays = (days) => addSeconds(days * 86400);
 const inactiveAccount = () => new AppError('ACCOUNT_INACTIVE', 'El usuario no está activo');
 const invalidRefreshToken = () => new AppError('INVALID_REFRESH_TOKEN', 'La sesión no es válida o expiró');
 const invalidCurrentPassword = () => new AppError('INVALID_CURRENT_PASSWORD', 'La contraseña actual no es correcta');
-const dateOf = (value) => new Date(value).toLocaleDateString('es-MX', { timeZone: config.timeZone });
-
-const recoveryEmail = (user, plainPassword, expiresAt) => ({
-  to: user.email,
-  subject: 'Tu contraseña temporal del Sistema de Vacaciones',
-  text: [
-    `Hola ${user.username},`,
-    '',
-    'Recibimos una solicitud para recuperar tu acceso al Sistema de Vacaciones. Tu contraseña temporal es:',
-    '',
-    plainPassword,
-    '',
-    `Inicia sesión con ella antes del ${dateOf(expiresAt)}. El sistema te pedirá crear una nueva contraseña.`,
-    'Si no la solicitaste, avisa a Recursos Humanos.',
-  ].join('\n'),
-});
+const invalidResetToken = () => new AppError('INVALID_RESET_TOKEN', 'El enlace de restablecimiento no es válido o expiró');
+const addHours = (hours) => addMinutes(hours * 60);
 
 const invalidCredentials = () => new AppError('INVALID_CREDENTIALS', 'Usuario o contraseña incorrectos');
 
@@ -164,40 +151,70 @@ class AuthService {
     }
   }
 
-  issueTemporaryPassword(userId, email, context) {
-    return db.transaction(async (trx) => {
-      const user = await this.repository.lockUser(userId, trx);
-      if (user?.email !== email || user.status === 'inactive') return;
-      if (await this.repository.hasRecentResetRequest(userId, trx)) return;
+  async companyOf(user) {
+    if ((await this.repository.findRoleCode(user.role_id)) === config.roles.global) return null;
 
-      const issued = await temporaryPassword.issue();
-      await this.replacePassword(
-        userId,
-        { ...issued.fields, failed_login_attempts: 0, status: 'active', locked_until: null },
-        trx
-      );
+    const companies = new Map((await this.branchesOf(user)).map((branch) => [branch.company_id, branch]));
+    if (companies.size !== 1) return null;
+    const [{ company_name, company_logo }] = companies.values();
+    return { name: company_name, logo: company_logo };
+  }
+
+  async issueResetToken(user, context) {
+    const company = await this.companyOf(user);
+    return db.transaction(async (trx) => {
+      const current = await this.repository.lockUser(user.user_id, trx);
+      if (current?.email !== user.email || current.status === 'inactive') return;
+
+      const token = opaqueTokens.generate();
+      await this.repository.invalidateResetTokensForUser(user.user_id, trx);
       await this.repository.createPasswordResetToken(
         {
-          user_id: userId,
-          token_hash: opaqueTokens.hash(issued.plain),
-          expires_at: addMinutes(config.auth.passwordResetCooldownMinutes),
+          user_id: user.user_id,
+          token_hash: opaqueTokens.hash(token),
+          expires_at: addHours(config.auth.passwordResetTtlHours),
         },
         trx
       );
-      await this.repository.logAuditEvent(userId, 'PASSWORD_RESET_REQUESTED', context, trx);
-      await mailer.send(recoveryEmail(user, issued.plain, issued.fields.temporary_password_expires_at));
+      await this.repository.logAuditEvent(user.user_id, 'PASSWORD_RESET_REQUESTED', context, trx);
+      await mailer.send(
+        resetEmail({
+          user: current,
+          company,
+          hours: config.auth.passwordResetTtlHours,
+          link: `${config.mail.frontendUrl}/restablecer-contrasena?token=${token}`,
+        })
+      );
     });
   }
 
   async requestPasswordReset({ email }, context) {
     const user = await this.repository.findUserByEmail(email);
     if (user && mailer.canDeliver) {
-      await this.issueTemporaryPassword(user.user_id, email, context).catch((err) =>
-        console.error('Could not send the temporary password', err)
-      );
+      await this.issueResetToken(user, context).catch((err) => console.error('Could not send the reset link', err));
     }
 
-    return { message: 'Si el correo está registrado, te enviamos una contraseña temporal' };
+    return { message: 'Si el correo está registrado, te enviamos un enlace para restablecer tu contraseña' };
+  }
+
+  async confirmPasswordReset({ token, newPassword }, context) {
+    const resetRow = await this.repository.findActiveResetTokenByHash(opaqueTokens.hash(token));
+    if (!resetRow) throw invalidResetToken();
+
+    const newHash = await password.hash(newPassword);
+    return db.transaction(async (trx) => {
+      const user = await this.repository.lockUser(resetRow.user_id, trx);
+      if (!user || user.status === 'inactive') throw invalidResetToken();
+      if (!(await this.repository.markResetTokenUsed(resetRow.token_id, trx))) throw invalidResetToken();
+
+      await this.replacePassword(
+        user.user_id,
+        { password_hash: newHash, failed_login_attempts: 0, status: 'active', locked_until: null },
+        trx
+      );
+      await this.repository.logAuditEvent(user.user_id, 'PASSWORD_RESET_COMPLETED', context, trx);
+      return { message: 'Contraseña actualizada' };
+    });
   }
 
   async replacePassword(userId, fields, trx) {
@@ -206,21 +223,23 @@ class AuthService {
       { must_change_password: false, temporary_password_expires_at: null, ...fields },
       trx
     );
+    await this.repository.invalidateResetTokensForUser(userId, trx);
     await this.repository.revokeAllSessionsForUser(userId, trx);
+  }
+
+  async branchesOf({ user_id: userId, employee_id: employeeId }) {
+    const assigned = await this.repository.findBranches(userId);
+    return assigned.length || !employeeId ? assigned : this.repository.findEmployeeBranch(employeeId);
   }
 
   async getMe(userId) {
     const row = await this.repository.findProfile(userId);
     if (!row) throw new AppError('USER_NOT_FOUND', 'El usuario no existe');
 
-    const [permissions, assignedBranches] = await Promise.all([
+    const [permissions, branches] = await Promise.all([
       this.repository.findPermissionCodes(row.role_id),
-      this.repository.findBranches(userId),
+      this.branchesOf(row),
     ]);
-    const branches =
-      assignedBranches.length || !row.employee_id
-        ? assignedBranches
-        : await this.repository.findEmployeeBranch(row.employee_id);
 
     return {
       user_id: row.user_id,

@@ -1,5 +1,8 @@
 import type { ReactNode } from 'react';
 import { BrandMark } from '../components/atoms/BrandMark';
+import img_login_font from  "../../src/images/back_login_font.jpg"
+
+const LOGIN_IMAGE = img_login_font;
 
 interface LoginCardProps {
   title: string;
@@ -7,7 +10,7 @@ interface LoginCardProps {
   children: ReactNode;
 }
 
-const LOGIN_IMAGE = 'https://i.pinimg.com/736x/be/09/e9/be09e90f18d72d5795b1d0efcd2644b7.jpg';
+
 
 export function LoginCard({ title, subtitle, children }: LoginCardProps) {
   return (

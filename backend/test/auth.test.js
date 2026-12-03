@@ -6,6 +6,8 @@ const createServer = require('../src/server');
 const db = require('../src/db');
 const repository = require('../src/plugins/auth/repository');
 const mailer = require('../src/lib/mailer');
+const config = require('../src/config');
+const { resetEmail } = require('../src/plugins/auth/reset-email');
 
 const PASSWORD = 'Vacaciones2026!';
 
@@ -143,9 +145,10 @@ describe('POST /auth/refresh', () => {
   });
 });
 
-describe('POST /auth/password-reset/request', () => {
+describe('password recovery by link', () => {
   const email = 'reset-test@example.com';
-  const GENERIC_MESSAGE = 'Si el correo está registrado, te enviamos una contraseña temporal';
+  const GENERIC_MESSAGE = 'Si el correo está registrado, te enviamos un enlace para restablecer tu contraseña';
+  const NEW_PASSWORD = 'NuevaClave2026!';
   let userId;
   let originalHash;
 
@@ -160,8 +163,6 @@ describe('POST /auth/password-reset/request', () => {
     await db('password_reset_tokens').where('user_id', userId).del();
     await db('users').where('user_id', userId).update({
       password_hash: originalHash,
-      must_change_password: false,
-      temporary_password_expires_at: null,
       status: 'active',
       failed_login_attempts: 0,
       locked_until: null,
@@ -176,90 +177,174 @@ describe('POST /auth/password-reset/request', () => {
     await db('users').where('user_id', userId).del();
   });
 
-  const requestReset = (t, address = email) => {
+  const requestReset = async (t, address = email) => {
     const send = t.mock.method(mailer, 'send', () => {});
-    return postAuth('password-reset/request', { email: address }).then((res) => ({ res, send }));
+    const res = await postAuth('password-reset/request', { email: address });
+    send.mock.restore();
+    return { res, mails: send.mock.calls.map((call) => call.arguments[0]) };
   };
 
-  const temporaryPasswordOf = (send) => send.mock.calls[0].arguments[0].text.split('\n')[4];
-
-  it('envía una contraseña temporal por correo que sirve para iniciar sesión y exige cambiarla', async (t) => {
-    const { res, send } = await requestReset(t);
-
+  const requestToken = async (t) => {
+    const { res, mails } = await requestReset(t);
     assert.equal(res.statusCode, 200);
-    assert.equal(res.result.message, GENERIC_MESSAGE);
-    assert.equal(send.mock.callCount(), 1);
-    assert.equal(send.mock.calls[0].arguments[0].to, email);
-    const temporary = temporaryPasswordOf(send);
-    assert.equal((await login({ email, password: PASSWORD })).statusCode, 401);
-    const loggedIn = await login({ email, password: temporary });
-    assert.equal(loggedIn.statusCode, 200);
-    assert.equal(loggedIn.result.must_change_password, true);
-  });
+    return /token=(\w+)/.exec(mails[0].text)[1];
+  };
 
-  it('revoca las sesiones abiertas y desbloquea la cuenta', async (t) => {
-    const loggedIn = await login({ email, password: PASSWORD });
-    assert.equal(loggedIn.statusCode, 200);
-    await db('users').where('user_id', userId).update({ status: 'locked', failed_login_attempts: 5, locked_until: new Date(Date.now() + 3600000) });
+  const confirm = (token, newPassword = NEW_PASSWORD) => postAuth('password-reset/confirm', { token, newPassword });
 
-    const { send } = await requestReset(t);
+  describe('POST /auth/password-reset/request', () => {
+    it('envía un enlace al frontend por correo sin cambiar la contraseña', async (t) => {
+      const { res, mails } = await requestReset(t);
 
-    assert.equal(send.mock.callCount(), 1);
-    assert.equal((await postAuth('refresh', { refreshToken: loggedIn.result.refreshToken })).statusCode, 401);
-    assert.equal((await login({ email, password: temporaryPasswordOf(send) })).statusCode, 200);
-  });
-
-  it('responde igual y no envía nada si el correo no existe', async (t) => {
-    const { res, send } = await requestReset(t, 'nadie@ejemplo.com');
-
-    assert.equal(res.statusCode, 200);
-    assert.equal(res.result.message, GENERIC_MESSAGE);
-    assert.equal(send.mock.callCount(), 0);
-  });
-
-  it('no envía nada ni cambia la contraseña a una cuenta inactiva', async (t) => {
-    await db('users').where('user_id', userId).update({ status: 'inactive' });
-
-    const { res, send } = await requestReset(t);
-
-    assert.equal(res.statusCode, 200);
-    assert.equal(send.mock.callCount(), 0);
-    const user = await db('users').where('user_id', userId).first('status');
-    assert.equal(user.status, 'inactive');
-  });
-
-  it('ignora una segunda solicitud mientras dura el tiempo de espera', async (t) => {
-    const first = await requestReset(t);
-    const temporary = temporaryPasswordOf(first.send);
-    first.send.mock.restore();
-
-    const second = await requestReset(t);
-
-    assert.equal(second.res.statusCode, 200);
-    assert.equal(second.send.mock.callCount(), 0);
-    assert.equal((await login({ email, password: temporary })).statusCode, 200);
-  });
-
-  it('conserva la contraseña actual si el correo no se puede enviar', async (t) => {
-    t.mock.method(console, 'error', () => {});
-    t.mock.method(mailer, 'send', async () => {
-      throw new Error('Fallo de envío');
+      assert.equal(res.statusCode, 200);
+      assert.equal(res.result.message, GENERIC_MESSAGE);
+      assert.equal(mails.length, 1);
+      assert.equal(mails[0].to, email);
+      assert.match(mails[0].text, new RegExp(`${config.mail.frontendUrl}/restablecer-contrasena\\?token=\\w{64}`));
+      assert.equal((await login({ email, password: PASSWORD })).statusCode, 200);
     });
 
-    const res = await postAuth('password-reset/request', { email });
+    it('lleva el nombre y el logo de la empresa del usuario', async (t) => {
+      const { mails } = await requestReset(t, 'r.jimenez@jo.com.mx');
+      const company = await db('company').where('folio', 'JOR').first('company_name', 'logo');
 
-    assert.equal(res.statusCode, 200);
-    assert.equal((await login({ email, password: PASSWORD })).statusCode, 200);
-    assert.equal(await db('password_reset_tokens').where('user_id', userId).first('token_id'), undefined);
+      assert.ok(mails[0].html.includes(company.company_name));
+      assert.ok(mails[0].html.includes(`src="${company.logo}"`));
+    });
+
+    it('manda el correo genérico, sin empresa ni logo, al superusuario', async (t) => {
+      const { mails } = await requestReset(t, 'sysadmin@grupo-jo.com');
+
+      assert.equal(mails.length, 1);
+      assert.ok(!mails[0].html.includes('<img'));
+      assert.ok(!mails[0].html.includes('JUÁREZ'));
+    });
+
+    it('responde igual y no envía nada si el correo no existe', async (t) => {
+      const { res, mails } = await requestReset(t, 'nadie@ejemplo.com');
+
+      assert.equal(res.statusCode, 200);
+      assert.equal(res.result.message, GENERIC_MESSAGE);
+      assert.equal(mails.length, 0);
+    });
+
+    it('no envía nada a una cuenta inactiva', async (t) => {
+      await db('users').where('user_id', userId).update({ status: 'inactive' });
+
+      const { res, mails } = await requestReset(t);
+
+      assert.equal(res.statusCode, 200);
+      assert.equal(mails.length, 0);
+    });
+
+    it('no deja un enlace válido si el correo no se puede enviar', async (t) => {
+      t.mock.method(console, 'error', () => {});
+      t.mock.method(mailer, 'send', async () => {
+        throw new Error('Fallo de envío');
+      });
+
+      const res = await postAuth('password-reset/request', { email });
+
+      assert.equal(res.statusCode, 200);
+      assert.equal(await db('password_reset_tokens').where('user_id', userId).first('token_id'), undefined);
+    });
+
+    it('no genera enlaces que nadie recibiría cuando no hay un envío real en producción', async (t) => {
+      t.mock.getter(mailer, 'canDeliver', () => false);
+
+      const { res, mails } = await requestReset(t);
+
+      assert.equal(res.statusCode, 200);
+      assert.equal(mails.length, 0);
+      assert.equal(await db('password_reset_tokens').where('user_id', userId).first('token_id'), undefined);
+    });
   });
 
-  it('no genera contraseñas que nadie recibiría cuando no hay un envío real en producción', async (t) => {
-    t.mock.getter(mailer, 'canDeliver', () => false);
+  describe('POST /auth/password-reset/confirm', () => {
+    it('consume el enlace una sola vez y revoca las sesiones y los enlaces pendientes', async (t) => {
+      const loggedIn = await login({ email, password: PASSWORD });
+      assert.equal(loggedIn.statusCode, 200);
+      const otherToken = await requestToken(t);
+      const token = await requestToken(t);
 
-    const { res, send } = await requestReset(t);
+      const responses = await Promise.all([confirm(token), confirm(token)]);
+      assert.deepEqual(responses.map((res) => res.statusCode).sort(), [200, 401]);
+      assert.equal(responses.find((res) => res.statusCode === 401).result.error.code, 'INVALID_RESET_TOKEN');
+      assert.equal((await confirm(otherToken)).statusCode, 401);
+      assert.equal((await postAuth('refresh', { refreshToken: loggedIn.result.refreshToken })).statusCode, 401);
+      assert.equal((await login({ email, password: NEW_PASSWORD })).statusCode, 200);
+      assert.equal((await login({ email, password: PASSWORD })).statusCode, 401);
+    });
 
-    assert.equal(res.statusCode, 200);
-    assert.equal(send.mock.callCount(), 0);
-    assert.equal((await login({ email, password: PASSWORD })).statusCode, 200);
+    it('invalida el enlace anterior cuando se pide uno nuevo', async (t) => {
+      const first = await requestToken(t);
+      const second = await requestToken(t);
+
+      assert.equal((await confirm(first)).statusCode, 401);
+      assert.equal((await confirm(second)).statusCode, 200);
+    });
+
+    it('rechaza un enlace vencido', async (t) => {
+      const token = await requestToken(t);
+      await db('password_reset_tokens').where('user_id', userId).update({ expires_at: new Date(Date.now() - 1000) });
+
+      const res = await confirm(token);
+
+      assert.equal(res.statusCode, 401);
+      assert.equal(res.result.error.code, 'INVALID_RESET_TOKEN');
+    });
+
+    it('desbloquea una cuenta bloqueada', async (t) => {
+      const token = await requestToken(t);
+      await db('users').where('user_id', userId).update({ status: 'locked', failed_login_attempts: 5, locked_until: new Date(Date.now() + 3600000) });
+
+      assert.equal((await confirm(token)).statusCode, 200);
+      assert.equal((await login({ email, password: NEW_PASSWORD })).statusCode, 200);
+    });
+
+    it('rechaza un enlace previo a la baja y conserva el estado de la cuenta', async (t) => {
+      const token = await requestToken(t);
+      await db('users').where('user_id', userId).update({ status: 'inactive' });
+
+      const res = await confirm(token, 'OtraClave2026!');
+
+      assert.equal(res.statusCode, 401);
+      assert.equal(res.result.error.code, 'INVALID_RESET_TOKEN');
+      const user = await db('users').where('user_id', userId).first('status');
+      assert.equal(user.status, 'inactive');
+    });
+
+    it('rechaza una contraseña que no cumple la política', async (t) => {
+      const token = await requestToken(t);
+
+      assert.equal((await confirm(token, 'corta')).statusCode, 400);
+      assert.equal((await confirm(token)).statusCode, 200);
+    });
+  });
+});
+
+describe('correo de recuperación', () => {
+  const data = {
+    user: { email: 'ana@ejemplo.com', username: 'ana' },
+    link: 'https://app.ejemplo.com/restablecer-contrasena?token=abc',
+    hours: 1,
+  };
+
+  it('escapa el nombre de la empresa y usa el logo de la empresa', () => {
+    const { html } = resetEmail({ ...data, company: { name: 'Fletes & <Cía>', logo: 'https://cdn.ejemplo.com/logo.png' } });
+
+    assert.ok(html.includes('Fletes &amp; &lt;Cía&gt;'));
+    assert.ok(!html.includes('<Cía>'));
+    assert.ok(html.includes('src="https://cdn.ejemplo.com/logo.png"'));
+    assert.ok(html.includes('1 hora'));
+  });
+
+  it('sin empresa muestra el ícono del sistema y el aviso de varias horas', () => {
+    const { html, text } = resetEmail({ ...data, company: null, hours: 2 });
+
+    assert.ok(!html.includes('<img'));
+    assert.ok(html.includes('Sistema de Vacaciones'));
+    assert.ok(html.includes('2 horas'));
+    assert.ok(text.includes(data.link));
   });
 });
