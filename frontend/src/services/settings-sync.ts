@@ -1,7 +1,8 @@
 import { exportAppearance, importAppearance, subscribeAppearance } from '../utils/appearance';
+import { config } from '../config';
 import { sdk } from './sdk';
 
-const SAVE_DELAY_MS = 600;
+const SAVE_DELAY_MS = config.settingsSaveDelayMs;
 
 export const startSettingsSync = (): (() => void) => {
   let stopped = false;

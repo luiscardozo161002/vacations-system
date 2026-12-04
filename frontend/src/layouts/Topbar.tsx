@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { useLocation } from 'react-router';
+import { config } from '../config';
 import { getTheme, subscribeTheme, toggleTheme } from '../utils/appearance';
 import { Icon } from '../components/atoms/Icon';
 import { IconButton } from '../components/atoms/IconButton';
@@ -24,7 +25,7 @@ export function Topbar({ companyLabel, onToggleMenu }: TopbarProps) {
         <IconButton title="Mostrar menú" onClick={onToggleMenu} className="hidden mobile:inline-flex">
           <Icon name="menu" />
         </IconButton>
-        <strong className="text-[13.5px] whitespace-nowrap">Sistema de Vacaciones</strong>
+        <strong className="text-[13.5px] whitespace-nowrap">{config.appName}</strong>
         <span className="text-line">/</span>
         <strong id="breadcrumb-current" className="truncate text-[13.5px] whitespace-nowrap text-fg">
           {findNavItem(pathname)?.title ?? 'Resumen'}

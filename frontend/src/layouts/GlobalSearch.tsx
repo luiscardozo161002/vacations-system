@@ -2,13 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { Employee } from '@vacations/sdk';
 import { sdk } from '../services/sdk';
+import { config } from '../config';
 import { useApiQuery } from '../hooks/use-api-query';
 import { DropdownEmpty, DropdownItem, DropdownPanel } from '../components/molecules/DropdownPanel';
 import { SearchBox } from '../components/molecules/SearchBox';
 import { useDepartments } from '../features/departments/hooks/useDepartments';
 
-const RESULT_LIMIT = 6;
-const DEBOUNCE_MS = 250;
+const { limit: RESULT_LIMIT, delayMs: DEBOUNCE_MS } = config.globalSearch;
 
 export function GlobalSearch() {
   const navigate = useNavigate();

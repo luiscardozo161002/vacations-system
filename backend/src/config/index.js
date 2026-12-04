@@ -21,8 +21,23 @@ const schema = Joi.object({
   MAIL_DRIVER: Joi.string().valid('log', 'resend').default('log'),
   MAIL_FROM: GenericValidation.text('Sistema de Vacaciones <onboarding@resend.dev>'),
   MAIL_TIMEOUT_MS: GenericValidation.positive(10000),
+  MAIL_BRAND_COLOR: GenericValidation.hexColor('#0f3556'),
+  MAIL_ACCENT_COLOR: GenericValidation.hexColor('#2563eb'),
+  MAIL_BADGE_TEXT: GenericValidation.text('SV'),
+  RESEND_API_URL: GenericValidation.text('https://api.resend.com/emails'),
   RESEND_API_KEY: Joi.string().trim().when('MAIL_DRIVER', { is: 'resend', then: Joi.required(), otherwise: Joi.optional() }),
   FRONTEND_URL: GenericValidation.text('http://localhost:5173'),
+  PASSWORD_RESET_PATH: GenericValidation.text('/restablecer-contrasena'),
+  APP_NAME: GenericValidation.text('Sistema de Vacaciones'),
+  API_DOCS_TITLE: GenericValidation.text('API Documentation System Vacation Management'),
+  LOG_LEVEL: Joi.string().valid('fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent').empty(''),
+
+  SEED_PASSWORD: Joi.string().trim().empty(''),
+  SEED_SUPERUSER_USERNAME: Joi.string().trim().empty(''),
+  SEED_SUPERUSER_EMAIL: Joi.string().trim().email().empty(''),
+  SEED_USER_USERNAME: Joi.string().trim().empty(''),
+  SEED_USER_EMAIL: Joi.string().trim().email().empty(''),
+  SEED_EMPLOYEES_FILE: GenericValidation.text('src/db/seed-data/jo-employees.json'),
   MAX_FAILED_LOGIN_ATTEMPTS: GenericValidation.positive(5),
   LOCKOUT_MINUTES: GenericValidation.positive(15),
   MAX_FAILED_LOGINS_PER_IP: GenericValidation.positive(20),
@@ -39,6 +54,7 @@ const schema = Joi.object({
 
   ROLE_GLOBAL: GenericValidation.text('SUPERUSER'),
   ROLE_SCOPED: GenericValidation.text('USER'),
+  ROLE_EMPLOYEE: GenericValidation.text('EMPLOYEE'),
 
   PASSWORD_SALT_ROUNDS: GenericValidation.positive(10),
   TOKEN_BYTES: GenericValidation.positive(32),
@@ -47,6 +63,11 @@ const schema = Joi.object({
   TEMP_PASSWORD_VALID_MONTHS: GenericValidation.positive(1),
 
   DEFAULT_DAILY_HOURS: GenericValidation.decimal(8),
+  DEFAULT_CHECK_IN_HOUR: GenericValidation.positive(7).max(23),
+  DEFAULT_WORKING_WEEKDAYS: GenericValidation.positive(6).max(7),
+  EMPLOYEE_NUMBER_LENGTH: GenericValidation.positive(4),
+  EMPLOYEE_MIN_AGE: GenericValidation.positive(15),
+  EMPLOYEE_MAX_AGE: GenericValidation.positive(100),
   REMINDER_DAYS: GenericValidation.positive(7),
   ROLLOVER_INTERVAL_HOURS: GenericValidation.positive(24).max(500),
   FIRST_TRANSFER_YEAR: GenericValidation.positive(2024),
@@ -54,10 +75,14 @@ const schema = Joi.object({
 
   PAGE_SIZE_DEFAULT: GenericValidation.positive(20),
   PAGE_SIZE_MAX: GenericValidation.positive(100),
+  PAGE_SIZE_EMPLOYEES: GenericValidation.positive(10),
+  PAGE_SIZE_ROLE_PERMISSIONS: GenericValidation.positive(50),
+  PAGE_SIZE_ROLE_PERMISSIONS_MAX: GenericValidation.positive(200),
   PASSWORD_MIN_LENGTH: GenericValidation.positive(8),
   PASSWORD_MAX_LENGTH: GenericValidation.positive(100),
   CALENDAR_MAX_RANGE_DAYS: GenericValidation.positive(62),
   DASHBOARD_UPCOMING_DAYS: GenericValidation.positive(30),
+  DASHBOARD_MONTHS_BACK: GenericValidation.positive(6),
   DASHBOARD_LIST_LIMIT: GenericValidation.positive(4),
   DASHBOARD_MY_LIST_LIMIT: GenericValidation.positive(5),
   NOTIFICATIONS_LIST_LIMIT: GenericValidation.positive(20),
@@ -79,6 +104,7 @@ if (error) {
 }
 
 const HOUR_MS = 60 * 60 * 1000;
+const LOG_LEVELS = { production: 'info', test: 'silent' };
 
 module.exports = {
   env: vars.NODE_ENV,
@@ -105,12 +131,23 @@ module.exports = {
   },
   proxy: { trusted: vars.TRUSTED_PROXIES, ipv4Mapped: vars.IPV4_MAPPED },
   cors: { origins: vars.CORS_ORIGINS },
+  app: { name: vars.APP_NAME, docsTitle: vars.API_DOCS_TITLE },
+  log: { level: vars.LOG_LEVEL ?? LOG_LEVELS[vars.NODE_ENV] ?? 'debug' },
   mail: {
     driver: vars.MAIL_DRIVER,
     from: vars.MAIL_FROM,
     timeoutMs: vars.MAIL_TIMEOUT_MS,
+    resendApiUrl: vars.RESEND_API_URL,
     resendApiKey: vars.RESEND_API_KEY,
     frontendUrl: vars.FRONTEND_URL.replace(/\/+$/, ''),
+    resetPath: vars.PASSWORD_RESET_PATH,
+    brand: { name: vars.APP_NAME, color: vars.MAIL_BRAND_COLOR, accent: vars.MAIL_ACCENT_COLOR, badge: vars.MAIL_BADGE_TEXT },
+  },
+  seed: {
+    password: vars.SEED_PASSWORD,
+    superuser: { username: vars.SEED_SUPERUSER_USERNAME, email: vars.SEED_SUPERUSER_EMAIL },
+    user: { username: vars.SEED_USER_USERNAME, email: vars.SEED_USER_EMAIL },
+    employeesFile: vars.SEED_EMPLOYEES_FILE,
   },
   audit: {
     secretFields: vars.SECRET_FIELDS,
@@ -121,6 +158,7 @@ module.exports = {
   roles: {
     global: vars.ROLE_GLOBAL,
     scoped: vars.ROLE_SCOPED,
+    employee: vars.ROLE_EMPLOYEE,
   },
   security: {
     saltRounds: vars.PASSWORD_SALT_ROUNDS,
@@ -133,7 +171,14 @@ module.exports = {
   },
   work: {
     defaultDailyHours: vars.DEFAULT_DAILY_HOURS,
+    defaultCheckInHour: vars.DEFAULT_CHECK_IN_HOUR,
+    defaultWorkingWeekdays: vars.DEFAULT_WORKING_WEEKDAYS,
     reminderDays: vars.REMINDER_DAYS,
+  },
+  employee: {
+    numberLength: vars.EMPLOYEE_NUMBER_LENGTH,
+    minAge: vars.EMPLOYEE_MIN_AGE,
+    maxAge: vars.EMPLOYEE_MAX_AGE,
   },
   rollover: { intervalMs: vars.ROLLOVER_INTERVAL_HOURS * HOUR_MS },
   holidays: {
@@ -143,6 +188,9 @@ module.exports = {
   pagination: {
     defaultPageSize: vars.PAGE_SIZE_DEFAULT,
     maxPageSize: vars.PAGE_SIZE_MAX,
+    employeesPageSize: vars.PAGE_SIZE_EMPLOYEES,
+    rolePermissionsPageSize: vars.PAGE_SIZE_ROLE_PERMISSIONS,
+    rolePermissionsMaxPageSize: vars.PAGE_SIZE_ROLE_PERMISSIONS_MAX,
   },
   passwordPolicy: {
     minLength: vars.PASSWORD_MIN_LENGTH,
@@ -151,6 +199,7 @@ module.exports = {
   calendar: { maxRangeDays: vars.CALENDAR_MAX_RANGE_DAYS },
   dashboard: {
     upcomingDays: vars.DASHBOARD_UPCOMING_DAYS,
+    monthsBack: vars.DASHBOARD_MONTHS_BACK,
     listLimit: vars.DASHBOARD_LIST_LIMIT,
     myListLimit: vars.DASHBOARD_MY_LIST_LIMIT,
   },

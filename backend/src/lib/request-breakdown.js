@@ -3,7 +3,7 @@
 const config = require('../config');
 
 const { dayMs } = config.time;
-const { defaultDailyHours } = config.work;
+const { defaultDailyHours, defaultCheckInHour, defaultWorkingWeekdays } = config.work;
 
 const toHours = (time) => {
   const [hours, minutes = 0] = time.split(':').map(Number);
@@ -64,8 +64,8 @@ const shiftDailyHours = (schedule) => {
   return toHours(firstWorkingDay.check_out_time) - toHours(firstWorkingDay.check_in_time);
 };
 
-const DEFAULT_CHECK_IN_HOUR = 7;
-const DEFAULT_WORKING_WEEKDAYS = 6;
+const DEFAULT_CHECK_IN_HOUR = defaultCheckInHour;
+const DEFAULT_WORKING_WEEKDAYS = defaultWorkingWeekdays;
 const WEEKDAYS = 7;
 
 const toClock = (hours) =>

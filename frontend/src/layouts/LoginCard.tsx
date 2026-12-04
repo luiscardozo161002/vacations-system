@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { BrandMark } from '../components/atoms/BrandMark';
+import { config } from '../config';
 import img_login_font from  "../../src/images/back_login_font.jpg"
 
 const LOGIN_IMAGE = img_login_font;
@@ -29,7 +30,7 @@ export function LoginCard({ title, subtitle, children }: LoginCardProps) {
               className="bg-cover bg-bottom bg-clip-text text-center text-3xl leading-none font-black tracking-wide text-transparent uppercase grayscale [-webkit-text-stroke:1px_rgb(0_0_0/0.55)] xl:text-4xl"
               style={{ backgroundImage: `linear-gradient(rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.3)), url(${LOGIN_IMAGE})` }}
             >
-              Sistema de Vacaciones
+              {config.appName}
             </p>
           </div>
         </aside>
@@ -38,7 +39,7 @@ export function LoginCard({ title, subtitle, children }: LoginCardProps) {
           <div className="m-auto w-full max-w-[520px]">
             <div className="mb-7 flex items-center gap-2.5 md:hidden">
               <BrandMark size="lg" />
-              <strong>Sistema de Vacaciones</strong>
+              <strong>{config.appName}</strong>
             </div>
             <h1 className="mb-1 text-2xl font-semibold text-fg">{title}</h1>
             <p className="mb-6 text-muted">{subtitle}</p>

@@ -44,6 +44,103 @@ describe('Config', () => {
     assert.deepEqual(config.proxy.trusted, ['127.0.0.2']);
   });
 
+  it('has no seed accounts unless they are given', () => {
+    const empty = configFor().seed;
+
+    assert.equal(empty.password, undefined);
+    assert.deepEqual(empty.superuser, { username: undefined, email: undefined });
+    assert.equal(empty.employeesFile, 'src/db/seed-data/jo-employees.json');
+
+    const given = configFor({
+      SEED_PASSWORD: ' Demo2026! ',
+      SEED_SUPERUSER_USERNAME: 'root',
+      SEED_SUPERUSER_EMAIL: 'root@ejemplo.com',
+      SEED_USER_USERNAME: 'ana',
+      SEED_USER_EMAIL: 'ana@ejemplo.com',
+      SEED_EMPLOYEES_FILE: 'datos/otros.json',
+    }).seed;
+    assert.equal(given.password, 'Demo2026!');
+    assert.deepEqual(given.superuser, { username: 'root', email: 'root@ejemplo.com' });
+    assert.deepEqual(given.user, { username: 'ana', email: 'ana@ejemplo.com' });
+    assert.equal(given.employeesFile, 'datos/otros.json');
+    assert.equal(configFor({ SEED_PASSWORD: '' }).seed.password, undefined);
+  });
+
+  it('keeps the current behavior when the new business settings are not set', () => {
+    const config = configFor();
+
+    assert.equal(config.roles.employee, 'EMPLOYEE');
+    assert.deepEqual(config.employee, { numberLength: 4, minAge: 15, maxAge: 100 });
+    assert.equal(config.work.defaultCheckInHour, 7);
+    assert.equal(config.work.defaultWorkingWeekdays, 6);
+    assert.equal(config.dashboard.monthsBack, 6);
+    assert.equal(config.pagination.employeesPageSize, 10);
+    assert.equal(config.pagination.rolePermissionsPageSize, 50);
+    assert.equal(config.pagination.rolePermissionsMaxPageSize, 200);
+    assert.equal(config.app.name, 'Sistema de Vacaciones');
+    assert.equal(config.app.docsTitle, 'API Documentation System Vacation Management');
+    assert.equal(config.mail.resetPath, '/restablecer-contrasena');
+    assert.equal(config.mail.resendApiUrl, 'https://api.resend.com/emails');
+    assert.deepEqual(config.mail.brand, { name: 'Sistema de Vacaciones', color: '#0f3556', accent: '#2563eb', badge: 'SV' });
+  });
+
+  it('reads the new business settings from the environment', () => {
+    const config = configFor({
+      ROLE_EMPLOYEE: 'STAFF',
+      EMPLOYEE_NUMBER_LENGTH: '6',
+      EMPLOYEE_MIN_AGE: '18',
+      EMPLOYEE_MAX_AGE: '70',
+      DEFAULT_CHECK_IN_HOUR: '8',
+      DEFAULT_WORKING_WEEKDAYS: '5',
+      DASHBOARD_MONTHS_BACK: '12',
+      PAGE_SIZE_EMPLOYEES: '25',
+      PAGE_SIZE_ROLE_PERMISSIONS: '30',
+      PAGE_SIZE_ROLE_PERMISSIONS_MAX: '300',
+      APP_NAME: 'Portal RH',
+      API_DOCS_TITLE: 'Documentación',
+      PASSWORD_RESET_PATH: '/nueva-clave',
+      RESEND_API_URL: 'https://mail.ejemplo.com/send',
+      MAIL_BRAND_COLOR: '#112233',
+      MAIL_ACCENT_COLOR: '#445566',
+      MAIL_BADGE_TEXT: 'RH',
+    });
+
+    assert.equal(config.roles.employee, 'STAFF');
+    assert.deepEqual(config.employee, { numberLength: 6, minAge: 18, maxAge: 70 });
+    assert.equal(config.work.defaultCheckInHour, 8);
+    assert.equal(config.work.defaultWorkingWeekdays, 5);
+    assert.equal(config.dashboard.monthsBack, 12);
+    assert.equal(config.pagination.employeesPageSize, 25);
+    assert.equal(config.pagination.rolePermissionsPageSize, 30);
+    assert.equal(config.pagination.rolePermissionsMaxPageSize, 300);
+    assert.equal(config.app.name, 'Portal RH');
+    assert.equal(config.mail.resetPath, '/nueva-clave');
+    assert.equal(config.mail.resendApiUrl, 'https://mail.ejemplo.com/send');
+    assert.deepEqual(config.mail.brand, { name: 'Portal RH', color: '#112233', accent: '#445566', badge: 'RH' });
+  });
+
+  it('picks the log level from LOG_LEVEL or from the environment', () => {
+    assert.equal(configFor().log.level, 'debug');
+    assert.equal(configFor({ NODE_ENV: 'production', JWT_SECRET: 'x'.repeat(32) }).log.level, 'info');
+    assert.equal(configFor({ NODE_ENV: 'test' }).log.level, 'silent');
+    assert.equal(configFor({ NODE_ENV: 'production', JWT_SECRET: 'x'.repeat(32), LOG_LEVEL: 'warn' }).log.level, 'warn');
+    assert.equal(configFor({ LOG_LEVEL: '' }).log.level, 'debug');
+  });
+
+  it('rejects an invalid color, hour, log level or seed email', () => {
+    assert.throws(() => configFor({ MAIL_BRAND_COLOR: 'red' }), /MAIL_BRAND_COLOR/);
+    assert.throws(() => configFor({ DEFAULT_CHECK_IN_HOUR: '24' }), /DEFAULT_CHECK_IN_HOUR/);
+    assert.throws(() => configFor({ DEFAULT_WORKING_WEEKDAYS: '8' }), /DEFAULT_WORKING_WEEKDAYS/);
+    assert.throws(() => configFor({ LOG_LEVEL: 'loud' }), /LOG_LEVEL/);
+    assert.throws(() => configFor({ SEED_USER_EMAIL: 'no-es-correo' }), /SEED_USER_EMAIL/);
+  });
+
+  it('keeps the log mail driver by default and asks for the Resend key when it is used', () => {
+    assert.equal(configFor().mail.driver, 'log');
+    assert.throws(() => configFor({ MAIL_DRIVER: 'resend' }), /RESEND_API_KEY/);
+    assert.equal(configFor({ MAIL_DRIVER: 'resend', RESEND_API_KEY: 're_x' }).mail.resendApiKey, 're_x');
+  });
+
   it('defaults the audit and balance settings and never trusts a proxy', () => {
     const config = configFor();
 
@@ -74,11 +171,11 @@ describe('Config', () => {
   it('defaults the roles, security, work and holiday settings', () => {
     const config = configFor();
 
-    assert.deepEqual(config.roles, { global: 'SUPERUSER', scoped: 'USER' });
+    assert.deepEqual(config.roles, { global: 'SUPERUSER', scoped: 'USER', employee: 'EMPLOYEE' });
     assert.deepEqual(config.security, { saltRounds: 10, tokenBytes: 32 });
     assert.equal(config.temporaryPassword.length, 10);
     assert.equal(config.temporaryPassword.validMonths, 1);
-    assert.deepEqual(config.work, { defaultDailyHours: 8, reminderDays: 7 });
+    assert.deepEqual(config.work, { defaultDailyHours: 8, defaultCheckInHour: 7, defaultWorkingWeekdays: 6, reminderDays: 7 });
     assert.deepEqual(config.holidays, { firstTransferYear: 2024, transferEveryYears: 6 });
     assert.equal(config.rollover.intervalMs, 24 * 60 * 60 * 1000);
     assert.equal(config.time.dayMs, 24 * 60 * 60 * 1000);
@@ -107,10 +204,16 @@ describe('Config', () => {
   it('defaults the pagination, password, dashboard and PDF settings', () => {
     const config = configFor();
 
-    assert.deepEqual(config.pagination, { defaultPageSize: 20, maxPageSize: 100 });
+    assert.deepEqual(config.pagination, {
+      defaultPageSize: 20,
+      maxPageSize: 100,
+      employeesPageSize: 10,
+      rolePermissionsPageSize: 50,
+      rolePermissionsMaxPageSize: 200,
+    });
     assert.deepEqual(config.passwordPolicy, { minLength: 8, maxLength: 100 });
     assert.equal(config.calendar.maxRangeDays, 62);
-    assert.deepEqual(config.dashboard, { upcomingDays: 30, listLimit: 4, myListLimit: 5 });
+    assert.deepEqual(config.dashboard, { upcomingDays: 30, monthsBack: 6, listLimit: 4, myListLimit: 5 });
     assert.deepEqual(config.notifications, { listLimit: 20, pendingLimit: 10 });
     assert.equal(config.timeZone, 'America/Mexico_City');
     assert.equal(config.pdf.managerName, 'RECURSOS HUMANOS');
@@ -127,7 +230,13 @@ describe('Config', () => {
       PDF_DEFAULT_PHONE: 'TEL. 000',
     });
 
-    assert.deepEqual(config.pagination, { defaultPageSize: 10, maxPageSize: 50 });
+    assert.deepEqual(config.pagination, {
+      defaultPageSize: 10,
+      maxPageSize: 50,
+      employeesPageSize: 10,
+      rolePermissionsPageSize: 50,
+      rolePermissionsMaxPageSize: 200,
+    });
     assert.equal(config.passwordPolicy.minLength, 12);
     assert.equal(config.timeZone, 'UTC');
     assert.equal(config.pdf.managerName, 'PEOPLE');

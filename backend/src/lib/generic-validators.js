@@ -13,6 +13,12 @@ class GenericValidator {
     return Joi.string().trim().empty('').default(fallback);
   }
 
+  hexColor(fallback) {
+    return Joi.string()
+      .pattern(/^#[0-9a-fA-F]{6}$/)
+      .default(fallback);
+  }
+
   flag(fallback) {
     return Joi.boolean().default(fallback);
   }

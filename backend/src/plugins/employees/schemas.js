@@ -8,7 +8,8 @@ const employeeFilter = require('../../lib/employee-filter');
 const NAME_MIN = 3;
 const NAME_MAX = 150;
 const NAME_PATTERN = /^\p{L}[\p{L}\s.'-]*$/u;
-const NUMBER_PATTERN = /^\d{4}$/;
+const { numberLength: NUMBER_LENGTH, minAge: MIN_AGE, maxAge: MAX_AGE } = config.employee;
+const NUMBER_PATTERN = new RegExp(`^\\d{${NUMBER_LENGTH}}$`);
 const EMAIL_MAX = 120;
 
 const id = Joi.number().integer().positive();
@@ -32,9 +33,6 @@ const startDate = isoDate
     'string.empty': 'Indica la fecha de ingreso',
     'string.base': 'La fecha de ingreso debe tener el formato AAAA-MM-DD',
   });
-
-const MIN_AGE = 15;
-const MAX_AGE = 100;
 
 const yearsAgo = (years) => `${Number(today().slice(0, 4)) - years}${today().slice(4)}`;
 
@@ -70,8 +68,8 @@ const fields = {
     .messages({
       'any.required': 'Escribe el número de empleado',
       'string.empty': 'Escribe el número de empleado',
-      'string.base': 'El número de empleado debe ser texto de 4 dígitos',
-      'string.pattern.base': 'El número de empleado debe tener exactamente 4 dígitos, sin letras',
+      'string.base': `El número de empleado debe ser texto de ${NUMBER_LENGTH} dígitos`,
+      'string.pattern.base': `El número de empleado debe tener exactamente ${NUMBER_LENGTH} dígitos, sin letras`,
     }),
   employee_name: Joi.string()
     .trim()
@@ -121,7 +119,7 @@ const list = Joi.object({
   ...filters,
   sort: Joi.string(),
   page: Joi.number().integer().min(1).default(1),
-  pageSize: pageSize.default(10),
+  pageSize: pageSize.default(config.pagination.employeesPageSize),
 }).unknown(false);
 
 const exportQuery = Joi.object(filters).unknown(false);
