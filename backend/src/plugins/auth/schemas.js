@@ -10,17 +10,18 @@ const login = Joi.object({
   email: Joi.string().email().max(120),
   username: Joi.string().max(50),
   password: Joi.string().max(maxLength).required(),
+  remember: Joi.boolean(),
 })
   .xor('email', 'username')
   .unknown(false);
 
 const refresh = Joi.object({
-  refreshToken: Joi.string().required(),
-}).unknown(false);
+  refreshToken: Joi.string(),
+})
+  .unknown(false)
+  .allow(null);
 
-const logout = Joi.object({
-  refreshToken: Joi.string().required(),
-}).unknown(false);
+const logout = refresh;
 
 const passwordResetRequest = Joi.object({
   email: Joi.string().email().max(120).required(),

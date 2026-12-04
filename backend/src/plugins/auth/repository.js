@@ -142,7 +142,7 @@ class AuthRepository {
   }
 
   findActiveSessionByHash(refreshTokenHash) {
-    return this.activeSessions().where('refresh_token_hash', refreshTokenHash).first('session_id', 'user_id');
+    return this.activeSessions().where('refresh_token_hash', refreshTokenHash).first('session_id', 'user_id', 'persistent');
   }
 
   revokeSession(sessionId, trx) {

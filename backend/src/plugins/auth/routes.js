@@ -2,6 +2,7 @@ const Boom = require('@hapi/boom');
 const ApiRoutes = require('../../lib/api-routes');
 const RateLimiter = require('../../lib/rate-limiter');
 const auditLog = require('../../lib/audit');
+const sessionCookies = require('../../lib/session-cookies');
 const config = require('../../config');
 const service = require('./service');
 const schemas = require('./schemas');
@@ -25,8 +26,12 @@ class AuthRoutes extends ApiRoutes {
   routes() {
     return [
       this.loginRoute(),
-      this.publicRoute('refresh', 'Exchange a refresh token for a new access token', (request) =>
-        this.service.refresh(request.payload, auditLog.requestContext(request))
+      this.publicRoute('refresh', 'Exchange the refresh token for a new session', async (request, h) =>
+        sessionCookies.respond(
+          request,
+          h,
+          await this.service.refresh({ refreshToken: sessionCookies.refreshTokenOf(request) }, auditLog.requestContext(request))
+        )
       ),
       this.logoutRoute(),
       this.publicRoute(
@@ -79,10 +84,10 @@ class AuthRoutes extends ApiRoutes {
     return this.route({
       method: 'POST',
       path: '/api/v1/auth/login',
-      description: 'Log in with username and password',
+      description: 'Log in with username and password and start the session cookies',
       permission: false,
       validate: { payload: this.schemas.login },
-      handler: (request) => this.login(request),
+      handler: async (request, h) => sessionCookies.respond(request, h, await this.login(request)),
     });
   }
 
@@ -101,11 +106,12 @@ class AuthRoutes extends ApiRoutes {
     return this.route({
       method: 'POST',
       path: '/api/v1/auth/logout',
-      description: 'Revoke a refresh token',
+      description: 'Revoke the refresh token and clear the session cookies',
       permission: false,
       validate: { payload: this.schemas.logout },
       handler: async (request, h) => {
-        await this.service.logout(request.payload, auditLog.requestContext(request));
+        await this.service.logout({ refreshToken: sessionCookies.refreshTokenOf(request) }, auditLog.requestContext(request));
+        sessionCookies.clear(h);
         return h.response().code(204);
       },
     });
@@ -136,8 +142,15 @@ class AuthRoutes extends ApiRoutes {
       path: '/api/v1/auth/me/password',
       description: 'Change the current user password and revoke every other session',
       validate: { payload: this.schemas.changePassword },
-      handler: (request) =>
-        this.service.changePassword(request.auth.credentials.user_id, request.payload, auditLog.requestContext(request)),
+      handler: async (request, h) => {
+        const persistent = await this.service.isPersistent(sessionCookies.refreshTokenOf(request));
+        const session = await this.service.changePassword(
+          request.auth.credentials.user_id,
+          { ...request.payload, persistent },
+          auditLog.requestContext(request)
+        );
+        return sessionCookies.respond(request, h, session);
+      },
     });
   }
 }

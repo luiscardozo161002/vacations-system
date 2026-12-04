@@ -70,6 +70,7 @@ describe('POST /auth/login', () => {
 
     assert.equal(fifth.statusCode, 423);
     assert.equal(fifth.result.error.code, 'ACCOUNT_LOCKED');
+    assert.match(fifth.result.error.message, /Espera \d+ minutos o restablece tu contraseña/);
   });
 });
 

@@ -12,6 +12,7 @@ require('./db');
 const errorHandler = require('./lib/error-handler');
 const securityHeaders = require('./lib/security-headers');
 const nullByteGuard = require('./lib/null-byte-guard');
+const sessionCookies = require('./lib/session-cookies');
 const tokenGuard = require('./lib/token-guard');
 const auditLog = require('./lib/audit');
 const { VALIDATION_MESSAGES } = require('./lib/validation-messages');
@@ -80,7 +81,7 @@ class ApiServer {
           noSniff: true,
           referrer: 'no-referrer',
         },
-        cors: { origin: this.config.cors.origins },
+        cors: { origin: this.config.cors.origins, credentials: true },
         validate: {
           options: {
             messages: VALIDATION_MESSAGES,
@@ -120,6 +121,7 @@ class ApiServer {
       auditLog.plugin(),
       securityHeaders,
       nullByteGuard,
+      sessionCookies.plugin(),
       errorHandler,
       healthPlugin,
       employeesPlugin,

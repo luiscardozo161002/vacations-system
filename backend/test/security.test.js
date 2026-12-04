@@ -138,7 +138,7 @@ describe('Pentest: fuerza bruta y enumeración', () => {
 
     const locked = await login(OTHER_EMPLOYEE, PASSWORD, nextIp());
     assert.equal(locked.statusCode, 423);
-    assert.match(locked.result.error.message, /bloquead/);
+    assert.match(locked.result.error.message, /se bloqueó/);
     await resetUser(OTHER_EMPLOYEE);
   });
 
@@ -578,6 +578,138 @@ describe('Pentest: límite de peticiones compartido', () => {
     const results = await Promise.all(Array.from({ length: 50 }, () => limiter.take('ip')));
 
     assert.equal(results.filter(Boolean).length, 10);
+  });
+});
+
+describe('Cookies de sesión', () => {
+  const ORIGIN = config.cors.origins[0];
+  const browser = { origin: ORIGIN };
+
+  const cookiesOf = (res) =>
+    Object.fromEntries(
+      [res.headers['set-cookie']].flat().filter(Boolean).map((line) => [line.split('=')[0], line])
+    );
+  const cookieHeader = (res) =>
+    [res.headers['set-cookie']].flat().filter(Boolean).map((line) => line.split(';')[0]).join('; ');
+
+  const browserLogin = (remember) =>
+    call('POST', '/auth/login', { payload: { email: EMPLOYEE, password: PASSWORD, remember }, headers: browser });
+
+  it('el inicio de sesión desde el navegador guarda los tokens en cookies httpOnly y no en el cuerpo', async () => {
+    const res = await browserLogin(true);
+    const cookies = cookiesOf(res);
+
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.result.accessToken, undefined);
+    assert.equal(res.result.refreshToken, undefined);
+    assert.equal(res.result.user.email, EMPLOYEE);
+    assert.match(cookies.vm_access, /HttpOnly/i);
+    assert.match(cookies.vm_access, /SameSite=Lax/i);
+    assert.match(cookies.vm_access, /Path=\/api\/v1(;|$)/);
+    assert.match(cookies.vm_refresh, /HttpOnly/i);
+    assert.match(cookies.vm_refresh, /Path=\/api\/v1\/auth/);
+    assert.match(cookies.vm_refresh, /Max-Age=/i);
+  });
+
+  it('sin "recordarme" la cookie de renovación muere al cerrar el navegador', async () => {
+    const cookies = cookiesOf(await browserLogin(false));
+
+    assert.doesNotMatch(cookies.vm_refresh, /Max-Age=|Expires=/i);
+  });
+
+  it('los clientes sin navegador siguen recibiendo los tokens en el cuerpo', async () => {
+    const res = await login(EMPLOYEE);
+
+    assert.ok(res.result.accessToken);
+    assert.ok(res.result.refreshToken);
+  });
+
+  it('la cookie autentica las consultas', async () => {
+    const cookie = cookieHeader(await browserLogin(true));
+    const me = await call('GET', '/auth/me', { headers: { cookie } });
+
+    assert.equal(me.statusCode, 200);
+    assert.equal(me.result.email, EMPLOYEE);
+  });
+
+  it('rechaza cambios hechos con la cookie desde un sitio no autorizado', async () => {
+    const cookie = cookieHeader(await browserLogin(true));
+
+    for (const headers of [{ cookie }, { cookie, origin: 'https://evil.example.com' }]) {
+      const res = await call('PATCH', '/auth/me', { headers, payload: { username: 'hackeado' } });
+      assert.equal(res.statusCode, 403);
+      assert.match(res.result.error.message, /sitio autorizado/);
+    }
+    assert.equal((await call('POST', '/auth/logout', { headers: { cookie, origin: 'https://evil.example.com' } })).statusCode, 403);
+    assert.equal((await call('GET', '/auth/me', { headers: { cookie, origin: 'https://evil.example.com' } })).statusCode, 200);
+  });
+
+  it('renueva la sesión con la cookie y rota la renovación', async () => {
+    const first = await browserLogin(true);
+    const renewed = await call('POST', '/auth/refresh', { headers: { ...browser, cookie: cookieHeader(first) } });
+    const replay = await call('POST', '/auth/refresh', { headers: { ...browser, cookie: cookieHeader(first) } });
+
+    assert.equal(renewed.statusCode, 200);
+    assert.equal(renewed.result.accessToken, undefined);
+    assert.ok(cookiesOf(renewed).vm_refresh);
+    assert.equal(replay.statusCode, 401);
+    assert.equal(replay.result.error.code, 'INVALID_REFRESH_TOKEN');
+  });
+
+  it('la renovación sin cookie da un error claro', async () => {
+    const res = await call('POST', '/auth/refresh', { headers: browser });
+
+    assert.equal(res.statusCode, 401);
+    assert.equal(res.result.error.code, 'INVALID_REFRESH_TOKEN');
+  });
+
+  it('cerrar sesión borra las cookies y revoca la renovación', async () => {
+    const first = await browserLogin(true);
+    const cookie = cookieHeader(first);
+    const out = await call('POST', '/auth/logout', { headers: { ...browser, cookie } });
+    const cleared = cookiesOf(out);
+
+    assert.equal(out.statusCode, 204);
+    assert.match(cleared.vm_access, /Max-Age=0|Expires=Thu, 01 Jan 1970/i);
+    assert.match(cleared.vm_refresh, /Max-Age=0|Expires=Thu, 01 Jan 1970/i);
+    assert.equal((await call('POST', '/auth/refresh', { headers: { ...browser, cookie } })).statusCode, 401);
+  });
+
+  it('cambiar la contraseña entrega cookies nuevas y mantiene la sesión', async () => {
+    const cookie = cookieHeader(await browserLogin(false));
+    const changed = await call('POST', '/auth/me/password', {
+      headers: { ...browser, cookie },
+      payload: { currentPassword: PASSWORD, newPassword: 'Cambiada2026ok' },
+    });
+    const fresh = cookieHeader(changed);
+
+    assert.equal(changed.statusCode, 200);
+    assert.doesNotMatch(cookiesOf(changed).vm_refresh, /Max-Age=/i);
+    assert.equal((await call('GET', '/auth/me', { headers: { cookie: fresh } })).statusCode, 200);
+    assert.equal((await call('GET', '/auth/me', { headers: { cookie } })).statusCode, 401);
+    await call('POST', '/auth/me/password', {
+      headers: { ...browser, cookie: fresh },
+      payload: { currentPassword: 'Cambiada2026ok', newPassword: PASSWORD },
+    });
+  });
+
+  it('las cookies robadas no sirven tras desactivar la cuenta', async () => {
+    const cookie = cookieHeader(
+      await call('POST', '/auth/login', { payload: { email: OTHER_EMPLOYEE, password: PASSWORD }, headers: browser })
+    );
+    await call('PATCH', '/users/3', { token: tokens.superuser, payload: { status: 'inactive' } });
+
+    assert.equal((await call('GET', '/auth/me', { headers: { cookie } })).statusCode, 401);
+    await resetUser(OTHER_EMPLOYEE);
+  });
+
+  it('el navegador puede mandar cookies desde el origen autorizado', async () => {
+    const res = await call('OPTIONS', '/auth/me', {
+      headers: { origin: ORIGIN, 'access-control-request-method': 'GET' },
+    });
+
+    assert.equal(res.headers['access-control-allow-credentials'], 'true');
+    assert.equal(res.headers['access-control-allow-origin'], ORIGIN);
   });
 });
 

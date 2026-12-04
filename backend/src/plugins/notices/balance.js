@@ -44,6 +44,37 @@ class NoticeBalance {
       : false;
   }
 
+  hoursProblem(request) {
+    const { absence_start_date: start, absence_end_date: end, absence_start_time: from, absence_end_time: to } = request;
+    if (Boolean(from) !== Boolean(to)) {
+      return this.problem('INCOMPLETE_HOURS', 'Escribe la hora de inicio y la de fin, o quita las dos');
+    }
+    if (from && start !== end) {
+      return this.problem('HOURS_NEED_SINGLE_DAY', 'Las horas solo se pueden pedir dentro de un mismo día');
+    }
+    return null;
+  }
+
+  async overlapProblem(trx, request, ignoreNoticeId) {
+    const { absence_start_date: start, absence_end_date: end, absence_start_time: from, absence_end_time: to } = request;
+    if (from && to && start === end) return null;
+
+    const query = trx('notices')
+      .where('employee_id', request.employee_id)
+      .whereIn('status', ['pending', 'approved'])
+      .where('absence_start_date', '<=', end)
+      .where('absence_end_date', '>=', start);
+    if (ignoreNoticeId) query.whereNot('notice_id', ignoreNoticeId);
+
+    const clash = await query.first('absence_start_date', 'absence_end_date');
+    if (!clash) return null;
+    const when =
+      clash.absence_start_date === clash.absence_end_date
+        ? `el ${clash.absence_start_date}`
+        : `del ${clash.absence_start_date} al ${clash.absence_end_date}`;
+    return this.problem('DATES_OVERLAP', `Ya hay una solicitud ${when} que se cruza con esas fechas`);
+  }
+
   problem(code, message) {
     return { code, message };
   }
@@ -80,13 +111,11 @@ class NoticeBalance {
     const schedule = await this.findSchedule(trx, employee.shift_id);
     const dailyHours = shiftDailyHours(schedule);
 
-    if (this.hasInvalidRange(request)) {
-      return {
-        breakdown: null,
-        affects_balance: reason.affects_vacation_balance,
-        balance: null,
-        error: this.problem('INVALID_RANGE', 'El final de la ausencia debe ser posterior al inicio'),
-      };
+    const rangeProblem = this.hasInvalidRange(request)
+      ? this.problem('INVALID_RANGE', 'El final de la ausencia debe ser posterior al inicio')
+      : this.hoursProblem(request);
+    if (rangeProblem) {
+      return { breakdown: null, affects_balance: reason.affects_vacation_balance, balance: null, error: rangeProblem };
     }
 
     const result = computeRequestBreakdown({

@@ -21,6 +21,12 @@ const invalidCurrentPassword = () => new AppError('INVALID_CURRENT_PASSWORD', 'L
 const invalidResetToken = () => new AppError('INVALID_RESET_TOKEN', 'El enlace de restablecimiento no es válido o expiró');
 const addHours = (hours) => addMinutes(hours * 60);
 
+const accountLocked = () =>
+  new AppError(
+    'ACCOUNT_LOCKED',
+    `La cuenta se bloqueó por demasiados intentos fallidos. Espera ${config.auth.lockMinutes} minutos o restablece tu contraseña`
+  );
+
 const invalidCredentials = () => new AppError('INVALID_CREDENTIALS', 'Usuario o contraseña incorrectos');
 
 class AuthService {
@@ -49,7 +55,7 @@ class AuthService {
     );
   }
 
-  async issueTokens(user, context, trx) {
+  async issueTokens(user, context, trx, persistent = true) {
     const accessToken = await this.issueAccessToken(user, trx);
     const refreshToken = opaqueTokens.generate();
     await this.repository.createSession(
@@ -59,17 +65,21 @@ class AuthService {
         ip_address: context.ip || null,
         user_agent: context.userAgent || null,
         expires_at: addDays(config.auth.refreshTokenTtlDays),
+        persistent,
       },
       trx
     );
-    return { accessToken, refreshToken, expiresIn: config.auth.accessTokenTtlSeconds };
+    return { accessToken, refreshToken, persistent, expiresIn: config.auth.accessTokenTtlSeconds };
+  }
+
+  async isPersistent(refreshToken) {
+    const session = refreshToken && (await this.repository.findActiveSessionByHash(opaqueTokens.hash(refreshToken)));
+    return session ? session.persistent : true;
   }
 
   async unlockIfLockExpired(user) {
     if (user.status !== 'locked') return;
-    if (user.locked_until && new Date(user.locked_until) > new Date()) {
-      throw new AppError('ACCOUNT_LOCKED', 'La cuenta está bloqueada temporalmente por demasiados intentos fallidos');
-    }
+    if (user.locked_until && new Date(user.locked_until) > new Date()) throw accountLocked();
 
     await this.repository.updateUser(user.user_id, { status: 'active', failed_login_attempts: 0, locked_until: null });
     user.status = 'active';
@@ -90,7 +100,7 @@ class AuthService {
     throw inactiveAccount();
   }
 
-  async login({ email, username, password: plainPassword }, context) {
+  async login({ email, username, password: plainPassword, remember = false }, context) {
     const user = email ? await this.repository.findUserByEmail(email) : await this.repository.findUserByUsername(username);
 
     if (!user) await this.rejectUnknownLogin(plainPassword, email || username, context);
@@ -99,11 +109,11 @@ class AuthService {
     if (user.status === 'inactive') await this.rejectInactiveLogin(user, plainPassword, context);
 
     const attempt = await this.repository.reserveLoginAttempt(user.user_id);
-    if (!attempt) throw new AppError('ACCOUNT_LOCKED', 'La cuenta está bloqueada temporalmente por demasiados intentos fallidos');
+    if (!attempt) throw accountLocked();
 
     if (!(await password.verify(plainPassword, user.password_hash))) {
       await this.repository.logAuditEvent(user.user_id, 'LOGIN_FAILED', context);
-      if (attempt.status === 'locked') throw new AppError('ACCOUNT_LOCKED', 'La cuenta se bloqueó por demasiados intentos fallidos');
+      if (attempt.status === 'locked') throw accountLocked();
       throw invalidCredentials();
     }
 
@@ -129,7 +139,7 @@ class AuthService {
       last_login_ip: context.ip || null,
     });
 
-    const tokens = await this.issueTokens(user, context);
+    const tokens = await this.issueTokens(user, context, undefined, remember);
     await this.repository.logAuditEvent(user.user_id, 'LOGIN_SUCCESS', context);
 
     return {
@@ -140,7 +150,7 @@ class AuthService {
   }
 
   async refresh({ refreshToken }, context) {
-    const session = await this.repository.findActiveSessionByHash(opaqueTokens.hash(refreshToken));
+    const session = refreshToken && (await this.repository.findActiveSessionByHash(opaqueTokens.hash(refreshToken)));
     if (!session) throw invalidRefreshToken();
 
     return db.transaction(async (trx) => {
@@ -148,14 +158,14 @@ class AuthService {
       if (user?.status !== 'active') throw inactiveAccount();
       if (!(await this.repository.revokeSession(session.session_id, trx))) throw invalidRefreshToken();
 
-      const tokens = await this.issueTokens(user, context, trx);
+      const tokens = await this.issueTokens(user, context, trx, session.persistent);
       await this.repository.logAuditEvent(user.user_id, 'TOKEN_REFRESH', context, trx);
       return tokens;
     });
   }
 
   async logout({ refreshToken }, context) {
-    const session = await this.repository.findActiveSessionByHash(opaqueTokens.hash(refreshToken));
+    const session = refreshToken && (await this.repository.findActiveSessionByHash(opaqueTokens.hash(refreshToken)));
     if (session && (await this.repository.revokeSession(session.session_id))) {
       await this.repository.logAuditEvent(session.user_id, 'LOGOUT', context);
     }
@@ -276,7 +286,7 @@ class AuthService {
     return this.getMe(userId);
   }
 
-  async changePassword(userId, { currentPassword, newPassword }, context) {
+  async changePassword(userId, { currentPassword, newPassword, persistent }, context) {
     const user = await this.repository.findUserById(userId);
     if (!user) throw new AppError('USER_NOT_FOUND', 'El usuario no existe');
 
@@ -289,7 +299,7 @@ class AuthService {
       if (current.password_hash !== user.password_hash) throw invalidCurrentPassword();
 
       await this.replacePassword(userId, { password_hash: newHash }, trx);
-      const tokens = await this.issueTokens(current, context, trx);
+      const tokens = await this.issueTokens(current, context, trx, persistent);
       await this.repository.logAuditEvent(userId, 'PASSWORD_CHANGED', context, trx);
       return tokens;
     });

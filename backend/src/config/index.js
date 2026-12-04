@@ -18,6 +18,7 @@ const schema = Joi.object({
   ACCESS_TOKEN_TTL_MINUTES: GenericValidation.positive(15),
   REFRESH_TOKEN_TTL_DAYS: GenericValidation.positive(7),
   PASSWORD_RESET_TTL_HOURS: GenericValidation.positive(1),
+  COOKIE_SAME_SITE: Joi.string().valid('Lax', 'Strict', 'None').default('Lax'),
   MAIL_DRIVER: Joi.string().valid('log', 'resend').default('log'),
   MAIL_FROM: GenericValidation.text('Sistema de Vacaciones <onboarding@resend.dev>'),
   MAIL_TIMEOUT_MS: GenericValidation.positive(10000),
@@ -163,6 +164,7 @@ module.exports = {
   },
   proxy: { trusted: vars.TRUSTED_PROXIES, ipv4Mapped: vars.IPV4_MAPPED },
   cors: { origins: vars.CORS_ORIGINS },
+  cookies: { sameSite: vars.COOKIE_SAME_SITE, secure: vars.NODE_ENV === 'production' },
   app: { name: vars.APP_NAME, docsTitle: vars.API_DOCS_TITLE, docsEnabled: vars.API_DOCS_ENABLED },
   log: { level: vars.LOG_LEVEL ?? LOG_LEVELS[vars.NODE_ENV] ?? 'debug' },
   mail: {

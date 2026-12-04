@@ -99,7 +99,8 @@ class NoticeService extends CrudService {
   async preview({ ignore_notice_id: ignoreNoticeId, ...data }, credentials) {
     await this.ensureEmployeeInScope(credentials, data.employee_id);
     const evaluation = await this.balance.evaluate(db, data);
-    return { ...this.balance.toResponse(evaluation), ...(await this.balance.shiftInfo(db, data, ignoreNoticeId)) };
+    const error = evaluation.error ?? (await this.balance.overlapProblem(db, data, ignoreNoticeId));
+    return { ...this.balance.toResponse({ ...evaluation, error }), ...(await this.balance.shiftInfo(db, data, ignoreNoticeId)) };
   }
 
   async create(data, credentials) {
@@ -109,6 +110,7 @@ class NoticeService extends CrudService {
     const notice = await db.transaction(async (trx) => {
       const evaluation = await this.balance.evaluate(trx, data, { lock: registersNotice });
       this.balance.assertValid(evaluation);
+      this.balance.assertValid({ error: await this.balance.overlapProblem(trx, data) });
       await this.balance.assertHoursFree(trx, data);
 
       const record = { ...this.pick(data, CREATE_FIELDS), ...takenFrom(evaluation), created_by: credentials.user_id };
@@ -148,6 +150,7 @@ class NoticeService extends CrudService {
 
     const evaluation = await this.balance.evaluate(db, { ...current, ...changes });
     this.balance.assertValid(evaluation);
+    this.balance.assertValid({ error: await this.balance.overlapProblem(db, { ...current, ...changes }, id) });
     await this.balance.assertHoursFree(db, { ...current, ...changes }, id);
     return this.describe(await this.repository.update(id, { ...changes, ...takenFrom(evaluation) }, scope));
   }
