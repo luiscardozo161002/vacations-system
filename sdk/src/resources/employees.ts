@@ -31,12 +31,10 @@ export interface EmployeeAccount {
 
 export interface EmployeeAccess {
   account: EmployeeAccount;
-  temporary_password: string;
   email_sent: boolean;
 }
 
 export interface CreatedEmployee extends Employee {
-  temporary_password?: string;
   email_sent?: boolean;
 }
 
