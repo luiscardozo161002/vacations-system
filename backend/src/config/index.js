@@ -44,7 +44,7 @@ const schema = Joi.object({
   FAILED_LOGINS_WINDOW_MINUTES: GenericValidation.positive(15),
 
   CORS_ORIGINS: GenericValidation.list(['http://localhost:5173']),
-  TRUSTED_PROXIES: GenericValidation.list(),
+  TRUSTED_PROXIES: GenericValidation.ipList(),
   IPV4_MAPPED: GenericValidation.text('::ffff:'),
 
   SECRET_FIELDS: GenericValidation.list(['password', 'currentPassword', 'newPassword']),

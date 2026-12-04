@@ -1,0 +1,11 @@
+.git
+.github
+.claude
+.nginx
+node_modules
+**/node_modules
+**/dist
+**/build
+**/.env
+*.log
+backend/src/db/seed-data/jo-employees.json
