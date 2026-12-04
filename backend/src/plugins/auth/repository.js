@@ -1,5 +1,6 @@
 const db = require('../../db');
 const config = require('../../config');
+const tokenGuard = require('../../lib/token-guard');
 const User = require('../users/model');
 const UserSession = require('./models/user-session');
 const PasswordResetToken = require('./models/password-reset-token');
@@ -40,6 +41,19 @@ class AuthRepository {
 
   updateUser(userId, patch, trx) {
     return User.query(trx).findById(userId).patch(patch);
+  }
+
+  async reserveLoginAttempt(userId) {
+    const { rows } = await db.raw(
+      `UPDATE users SET
+         failed_login_attempts = failed_login_attempts + 1,
+         status = CASE WHEN failed_login_attempts + 1 >= :max THEN 'locked' ELSE status END,
+         locked_until = CASE WHEN failed_login_attempts + 1 >= :max THEN now() + make_interval(mins => :minutes) ELSE locked_until END
+       WHERE user_id = :userId AND status = 'active'
+       RETURNING status`,
+      { userId, max: config.auth.maxFailedLoginAttempts, minutes: config.auth.lockMinutes }
+    );
+    return rows[0] ?? null;
   }
 
   updateProfile(userId, data) {
@@ -135,7 +149,8 @@ class AuthRepository {
     return this.activeSessions(trx).findById(sessionId).patch({ revoked_at: new Date() });
   }
 
-  revokeAllSessionsForUser(userId, trx) {
+  async revokeAllSessionsForUser(userId, trx) {
+    await tokenGuard.revoke(userId, trx);
     return UserSession.query(trx).where('user_id', userId).whereNull('revoked_at').patch({ revoked_at: new Date() });
   }
 

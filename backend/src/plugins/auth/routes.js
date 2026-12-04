@@ -1,19 +1,25 @@
 const Boom = require('@hapi/boom');
 const ApiRoutes = require('../../lib/api-routes');
-const AttemptLimiter = require('../../lib/attempt-limiter');
+const RateLimiter = require('../../lib/rate-limiter');
 const auditLog = require('../../lib/audit');
 const config = require('../../config');
 const service = require('./service');
 const schemas = require('./schemas');
 
+const MINUTE_MS = 60 * 1000;
+
 class AuthRoutes extends ApiRoutes {
   constructor(options) {
     super(options);
     this.schemas = options.schemas;
-    this.failedLogins = new AttemptLimiter({
+    const { perEmail, perIp, windowMinutes } = config.auth.resetRequests;
+    this.failedLogins = new RateLimiter({
+      name: 'login:ip',
       max: config.auth.maxFailedLoginsPerIp,
-      windowMs: config.auth.failedLoginsWindowMinutes * 60 * 1000,
+      windowMs: config.auth.failedLoginsWindowMinutes * MINUTE_MS,
     });
+    this.resetsByIp = new RateLimiter({ name: 'reset:ip', max: perIp, windowMs: windowMinutes * MINUTE_MS });
+    this.resetsByEmail = new RateLimiter({ name: 'reset:email', max: perEmail, windowMs: windowMinutes * MINUTE_MS });
   }
 
   routes() {
@@ -26,7 +32,7 @@ class AuthRoutes extends ApiRoutes {
       this.publicRoute(
         'password-reset/request',
         'Email a password recovery link to the owner of an email address',
-        (request) => this.service.requestPasswordReset(request.payload, auditLog.requestContext(request)),
+        (request) => this.requestPasswordReset(request),
         this.schemas.passwordResetRequest
       ),
       this.publicRoute(
@@ -42,17 +48,31 @@ class AuthRoutes extends ApiRoutes {
   }
 
   async login(request) {
-    const { ip } = auditLog.requestContext(request);
-    if (this.failedLogins.isBlocked(ip)) {
+    const context = auditLog.requestContext(request);
+    if (!(await this.failedLogins.take(context.ip))) {
       throw Boom.tooManyRequests('Demasiados intentos fallidos desde esta red; intenta de nuevo en unos minutos');
     }
 
     try {
-      return await this.service.login(request.payload, auditLog.requestContext(request));
+      const session = await this.service.login(request.payload, context);
+      await this.failedLogins.refund(context.ip);
+      return session;
     } catch (err) {
-      if (err.code === 'INVALID_CREDENTIALS') this.failedLogins.record(ip);
+      if (err.code !== 'INVALID_CREDENTIALS') await this.failedLogins.refund(context.ip);
       throw err;
     }
+  }
+
+  async requestPasswordReset(request) {
+    const context = auditLog.requestContext(request);
+    const [byIp, byEmail] = await Promise.all([
+      this.resetsByIp.take(context.ip),
+      this.resetsByEmail.take(request.payload.email),
+    ]);
+    if (!byIp || !byEmail) {
+      throw Boom.tooManyRequests('Ya pediste varios enlaces de recuperación; espera un rato antes de pedir otro');
+    }
+    return this.service.requestPasswordReset(request.payload, context);
   }
 
   loginRoute() {

@@ -15,6 +15,8 @@ module.exports = [
         fetch: 'readonly',
         AbortSignal: 'readonly',
         Buffer: 'readonly',
+        URL: 'readonly',
+        setTimeout: 'readonly',
       },
     },
     rules: {

@@ -1,7 +1,8 @@
 const PDFDocument = require('pdfkit');
 const config = require('../../config');
+const publicFetch = require('../../lib/public-fetch');
 
-const { defaultPhone, managerName, logoTimeoutMs } = config.pdf;
+const { defaultPhone, managerName, logoTimeoutMs, logoMaxBytes } = config.pdf;
 const PAGE = { width: 612, left: 40, right: 572 };
 const COPY_HEIGHT = 362;
 const MONTHS = [
@@ -62,8 +63,7 @@ class NoticePdf {
     if (!url || config.env === 'test') return null;
     if (this.logos.has(url)) return this.logos.get(url);
     try {
-      const response = await fetch(url, { signal: AbortSignal.timeout(logoTimeoutMs) });
-      const logo = response.ok ? Buffer.from(await response.arrayBuffer()) : null;
+      const logo = await publicFetch.image(url, { timeoutMs: logoTimeoutMs, maxBytes: logoMaxBytes });
       this.logos.set(url, logo);
       return logo;
     } catch {

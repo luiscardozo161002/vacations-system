@@ -3,6 +3,7 @@ const TABLES = [
   'vacation_entitlements',
   'reasons',
   'vacation_accrual_rules',
+  'rate_limits',
   'auth_audit_log',
   'password_reset_tokens',
   'user_sessions',

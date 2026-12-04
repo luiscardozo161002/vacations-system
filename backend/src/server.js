@@ -10,6 +10,9 @@ const pkg = require('../package.json');
 
 require('./db');
 const errorHandler = require('./lib/error-handler');
+const securityHeaders = require('./lib/security-headers');
+const nullByteGuard = require('./lib/null-byte-guard');
+const tokenGuard = require('./lib/token-guard');
 const auditLog = require('./lib/audit');
 const { VALIDATION_MESSAGES } = require('./lib/validation-messages');
 const healthPlugin = require('./plugins/health/routes');
@@ -71,7 +74,12 @@ class ApiServer {
       host: this.config.server.host,
       port: this.config.server.port,
       routes: {
-        security: true,
+        security: {
+          hsts: { maxAge: 31536000, includeSubDomains: true },
+          xframe: 'deny',
+          noSniff: true,
+          referrer: 'no-referrer',
+        },
         cors: { origin: this.config.cors.origins },
         validate: {
           options: {
@@ -90,7 +98,10 @@ class ApiServer {
     server.auth.strategy('jwt', 'jwt', {
       keys: this.config.auth.jwtSecret,
       verify: { aud: false, iss: false, sub: false, maxAgeSec: this.config.auth.accessTokenTtlSeconds },
-      validate: (artifacts) => ({ isValid: true, credentials: artifacts.decoded.payload }),
+      validate: async (artifacts) => {
+        const payload = artifacts.decoded.payload;
+        return (await tokenGuard.isValid(payload)) ? { isValid: true, credentials: payload } : { isValid: false };
+      },
     });
     server.auth.default('jwt');
   }
@@ -105,8 +116,10 @@ class ApiServer {
     await server.register([
       Inert,
       Vision,
-      { plugin: HapiSwagger, options: this.swaggerOptions() },
+      ...(this.config.app.docsEnabled ? [{ plugin: HapiSwagger, options: this.swaggerOptions() }] : []),
       auditLog.plugin(),
+      securityHeaders,
+      nullByteGuard,
       errorHandler,
       healthPlugin,
       employeesPlugin,
