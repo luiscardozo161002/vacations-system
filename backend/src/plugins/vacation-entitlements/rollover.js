@@ -88,12 +88,18 @@ class VacationRollover {
     return inserted.length > 0;
   }
 
-  findActiveEmployees() {
+  findActiveEmployees(employeeId) {
     return db('employees as e')
       .leftJoin('users as u', (join) => join.on('u.employee_id', 'e.employee_id').andOnVal('u.status', '<>', 'inactive'))
       .where('e.status', 'active')
+      .modify((query) => employeeId && query.where('e.employee_id', employeeId))
       .orderBy('e.employee_id')
       .select('e.employee_id', 'e.employee_name', 'e.start_date', 'u.user_id');
+  }
+
+  async openFor(employeeId) {
+    const [employee] = await this.findActiveEmployees(employeeId);
+    if (employee) await this.processEmployee(employee, await this.today(), { cancelled_requests: 0, created: 0, reminders: 0 });
   }
 
   async processEmployee(employee, day, summary) {

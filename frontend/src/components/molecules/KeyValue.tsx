@@ -9,9 +9,9 @@ interface KeyValueProps {
 
 export function KeyValue({ label, valueClassName, children }: KeyValueProps) {
   return (
-    <div>
+    <div className="min-w-0">
       <div className="mb-0.5 text-xs text-muted">{label}</div>
-      <div className={cn('text-[13.5px] font-medium', valueClassName)}>{children}</div>
+      <div className={cn('break-words text-[13.5px] font-medium', valueClassName)}>{children}</div>
     </div>
   );
 }

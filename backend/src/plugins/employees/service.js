@@ -3,6 +3,7 @@ const db = require('../../db');
 const repository = require('./repository');
 const access = require('./access');
 const accessNotifier = require('./access-notifier');
+const rollover = require('../vacation-entitlements/rollover');
 const csv = require('../../lib/csv');
 const { AppError } = require('../../lib/app-error');
 const { EDITABLE_FIELDS } = require('./fields');
@@ -53,14 +54,23 @@ class EmployeeService extends CrudService {
       if (!data.email) return { ...employee, account: null };
       return { ...employee, ...(await access.grantAccess(employee.employee_id, data.email, trx)) };
     });
+    await rollover.openFor(created.employee_id);
     if (!created.account) return created;
-    return { ...created, email_sent: await accessNotifier.notify(created, created.employee_name) };
+    return this.deliverAccess(created, created.employee_name);
+  }
+
+  async deliverAccess(granted, employeeName) {
+    const emailSent = await accessNotifier.notify(granted, employeeName);
+    return { ...granted, temporary_password: undefined, email_sent: emailSent };
   }
 
   async update(id, data, scope) {
     await this.checkReferences(data, scope);
     const employee = await super.update(id, data, scope);
-    if (data.status === 'active') await access.reopenAccount(id);
+    if (data.status === 'active') {
+      await access.reopenAccount(id);
+      await rollover.openFor(id);
+    }
     if (data.status === 'inactive') await access.closeAccount(id);
     return employee;
   }
@@ -74,7 +84,7 @@ class EmployeeService extends CrudService {
   async resendAccess(id, email, scope) {
     const employee = await this.findById(id, scope);
     const granted = await db.transaction((trx) => access.grantAccess(id, email, trx));
-    return { ...granted, email_sent: await accessNotifier.notify(granted, employee.employee_name) };
+    return this.deliverAccess(granted, employee.employee_name);
   }
 
   async checkReferences(data, scope) {

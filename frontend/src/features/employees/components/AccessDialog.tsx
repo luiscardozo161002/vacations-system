@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import type { EmployeeAccess } from '@vacations/sdk';
 import { formatDate } from '../../../utils/format';
 import { Dialog } from '../../../components/organisms/Dialog';
@@ -15,40 +14,34 @@ interface AccessDialogProps {
 }
 
 export function AccessDialog({ access, onClose }: AccessDialogProps) {
-  const [copied, setCopied] = useState(false);
-
-  const copy = async () => {
-    await navigator.clipboard.writeText(access.temporary_password).catch(() => undefined);
-    setCopied(true);
-  };
+  const expires = formatDate(access.account.temporary_password_expires_at ?? '');
 
   return (
     <Dialog
       title="Acceso del empleado"
       onClose={onClose}
       footer={
-        <Button onClick={copy} data-autofocus>
-          {copied ? 'Copiada' : 'Copiar contraseña'}
+        <Button onClick={onClose} data-autofocus>
+          Entendido
         </Button>
       }
     >
       <p>
         {access.email_sent ? (
           <>
-            Enviamos estos datos al correo de <strong>{access.employee_name}</strong>.
+            Enviamos el acceso al correo de <strong>{access.employee_name}</strong>. La contraseña temporal solo llega a su
+            correo; deberá cambiarla al entrar y, si no lo hace antes del {expires}, vencerá y tendrás que reenviarle el acceso.
           </>
         ) : (
           <>
-            No pudimos enviar el correo; entrega a <strong>{access.employee_name}</strong> estos datos.
+            No pudimos enviar el correo a <strong>{access.employee_name}</strong>. Por seguridad la contraseña temporal no se
+            muestra: revisa el correo y reenvíale el acceso desde su perfil.
           </>
-        )}{' '}
-        Deberá cambiar la contraseña al entrar; si no lo hace antes del {formatDate(access.account.temporary_password_expires_at ?? '')},
-        vencerá y tendrás que reenviarle el acceso.
+        )}
       </p>
       <KeyValueGrid className="mt-3.5">
         <KeyValue label="Correo">{access.account.email}</KeyValue>
         <KeyValue label="Usuario">{access.account.username}</KeyValue>
-        <KeyValue label="Contraseña temporal" valueClassName="font-mono text-[15px] tracking-[1px]">{access.temporary_password}</KeyValue>
       </KeyValueGrid>
     </Dialog>
   );

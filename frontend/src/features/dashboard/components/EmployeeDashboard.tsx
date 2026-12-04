@@ -48,6 +48,15 @@ export function EmployeeDashboard() {
         </KeyValueGrid>
       </Card>
 
+      {!balance && (
+        <Card className="mb-4">
+          <CardHeader>
+            <CardTitle>Mis días de vacaciones</CardTitle>
+          </CardHeader>
+          <EmptyState message="Aún no tienes un periodo de vacaciones abierto. Se abre al cumplir un año de antigüedad; si ya lo cumpliste, avisa a Recursos Humanos." />
+        </Card>
+      )}
+
       {balance && (
         <Card className="mb-4">
           <CardHeader>

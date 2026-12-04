@@ -115,15 +115,9 @@ export function EmployeeForm({ employee, departments, shifts, onClose, onSaved }
       } else {
         const email = form.email.trim();
         const created = await sdk.employees.create(email ? { ...payload, email } : payload);
-        const access =
-          created.account && created.temporary_password
-            ? {
-                employee_name: created.employee_name,
-                account: created.account,
-                temporary_password: created.temporary_password,
-                email_sent: created.email_sent ?? false,
-              }
-            : undefined;
+        const access = created.account
+          ? { employee_name: created.employee_name, account: created.account, email_sent: created.email_sent ?? false }
+          : undefined;
         onSaved('Empleado creado.', access);
       }
     });

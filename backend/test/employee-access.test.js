@@ -16,6 +16,11 @@ const call = (method, url, payload, token = rh) =>
 
 const login = (email, password) => call('POST', '/api/v1/auth/login', { email, password }, null);
 
+const capture = (t) => t.mock.method(mailer, 'send', () => {});
+const mailsOf = (send) => send.mock.calls.map((call) => call.arguments[0]);
+const passwordIn = (mail) => mail.text.match(/Contraseña temporal: (\S+)/)[1];
+const lastPassword = (send) => passwordIn(mailsOf(send).at(-1));
+
 const newEmployee = (number, extra = {}) =>
   call('POST', '/api/v1/employees', {
     department_id: 1,
@@ -40,29 +45,43 @@ after(async () => {
 });
 
 describe('Alta de empleado con correo', () => {
-  it('crea su cuenta de Empleado con contraseña temporal de un mes', async () => {
+  it('crea su cuenta de Empleado con contraseña temporal de un mes', async (t) => {
+    const send = capture(t);
+
     const res = await newEmployee('9001', { email: 'm.lopez@jo.com.mx' });
 
     assert.equal(res.statusCode, 201);
     assert.equal(res.result.account.username, 'm.lopez');
     assert.equal(res.result.account.role_code, 'EMPLOYEE');
     assert.equal(res.result.account.must_change_password, true);
-    assert.equal(res.result.temporary_password.length, 10);
+    assert.equal(lastPassword(send).length, 10);
 
     const days = (new Date(res.result.account.temporary_password_expires_at) - Date.now()) / 86400000;
     assert.ok(days > 27 && days < 32);
   });
 
-  it('obliga a cambiar la temporal y la limpia al cambiarla', async () => {
-    const created = await newEmployee('9002', { email: 'p.ruiz@jo.com.mx' });
-    const first = await login('p.ruiz@jo.com.mx', created.result.temporary_password);
+  it('nunca devuelve la contraseña temporal a quien da de alta al empleado', async (t) => {
+    const send = capture(t);
+
+    const res = await newEmployee('9006', { email: 'n.oculta@jo.com.mx' });
+
+    assert.equal(res.statusCode, 201);
+    assert.equal(res.result.temporary_password, undefined);
+    assert.ok(!JSON.stringify(res.result).includes(lastPassword(send)));
+  });
+
+  it('obliga a cambiar la temporal y la limpia al cambiarla', async (t) => {
+    const send = capture(t);
+    await newEmployee('9002', { email: 'p.ruiz@jo.com.mx' });
+    const temporary = lastPassword(send);
+    const first = await login('p.ruiz@jo.com.mx', temporary);
     assert.equal(first.statusCode, 200);
     assert.equal(first.result.must_change_password, true);
 
     const changed = await call(
       'POST',
       '/api/v1/auth/me/password',
-      { currentPassword: created.result.temporary_password, newPassword: 'MiClaveNueva2026!' },
+      { currentPassword: temporary, newPassword: 'MiClaveNueva2026!' },
       first.result.accessToken
     );
     assert.equal(changed.statusCode, 200);
@@ -92,14 +111,33 @@ describe('Alta de empleado con correo', () => {
   });
 });
 
+describe('Alta de empleado con antigüedad', () => {
+  it('abre su periodo de vacaciones al darlo de alta, sin esperar al proceso diario', async () => {
+    const twoYearsAgo = new Date(Date.now() - 2 * 365 * 86400000).toISOString().slice(0, 10);
+
+    const res = await newEmployee('9007', { start_date: twoYearsAgo });
+    const periods = await db('vacation_entitlements').where({ employee_id: res.result.employee_id, status: 'active' });
+
+    assert.equal(res.statusCode, 201);
+    assert.equal(periods.length, 1);
+  });
+
+  it('no abre periodo a quien aún no cumple un año', async () => {
+    const res = await newEmployee('9008');
+
+    assert.equal(await db('vacation_entitlements').where('employee_id', res.result.employee_id).first(), undefined);
+  });
+});
+
 describe('Contraseña temporal vencida', () => {
-  it('rechaza el login y pide acudir a RH', async () => {
+  it('rechaza el login y pide acudir a RH', async (t) => {
+    const send = capture(t);
     const created = await newEmployee('9010', { email: 'v.mora@jo.com.mx' });
     await db('users')
       .where('user_id', created.result.account.user_id)
       .update({ temporary_password_expires_at: new Date(Date.now() - 1000).toISOString() });
 
-    const res = await login('v.mora@jo.com.mx', created.result.temporary_password);
+    const res = await login('v.mora@jo.com.mx', lastPassword(send));
     assert.equal(res.statusCode, 403);
     assert.equal(res.result.error.code, 'TEMPORARY_PASSWORD_EXPIRED');
   });
@@ -112,18 +150,23 @@ describe('POST /employees/{id}/access', () => {
     assert.equal(res.result.error.code, 'EMAIL_REQUIRED');
   });
 
-  it('crea la cuenta y luego reenvía una temporal nueva', async () => {
+  it('crea la cuenta y luego reenvía una temporal nueva', async (t) => {
+    const send = capture(t);
     const created = await call('POST', '/api/v1/employees/2/access', { email: 'm.garcia@jo.com.mx' });
     assert.equal(created.statusCode, 200);
-    const session = await login('m.garcia@jo.com.mx', created.result.temporary_password);
+    assert.equal(created.result.temporary_password, undefined);
+    const first = lastPassword(send);
+    const session = await login('m.garcia@jo.com.mx', first);
     assert.equal(session.statusCode, 200);
 
     const renewed = await call('POST', '/api/v1/employees/2/access');
     assert.equal(renewed.statusCode, 200);
-    assert.notEqual(renewed.result.temporary_password, created.result.temporary_password);
+    assert.equal(renewed.result.temporary_password, undefined);
+    const second = lastPassword(send);
+    assert.notEqual(second, first);
 
-    assert.equal((await login('m.garcia@jo.com.mx', created.result.temporary_password)).statusCode, 401);
-    assert.equal((await login('m.garcia@jo.com.mx', renewed.result.temporary_password)).statusCode, 200);
+    assert.equal((await login('m.garcia@jo.com.mx', first)).statusCode, 401);
+    assert.equal((await login('m.garcia@jo.com.mx', second)).statusCode, 200);
 
     const refresh = await call('POST', '/api/v1/auth/refresh', { refreshToken: session.result.refreshToken }, null);
     assert.equal(refresh.statusCode, 401);
@@ -161,9 +204,6 @@ describe('POST /employees/{id}/access', () => {
 });
 
 describe('Correo con el acceso del empleado', () => {
-  const capture = (t) => t.mock.method(mailer, 'send', () => {});
-  const mailsOf = (send) => send.mock.calls.map((call) => call.arguments[0]);
-
   it('manda al empleado sus datos, la contraseña temporal y el nombre de su empresa', async (t) => {
     const send = capture(t);
 
@@ -173,12 +213,11 @@ describe('Correo con el acceso del empleado', () => {
     assert.equal(res.result.email_sent, true);
     const [mail] = mailsOf(send);
     assert.equal(mail.to, 'e.correo@jo.com.mx');
-    assert.ok(mail.text.includes(res.result.temporary_password));
-    assert.ok(mail.html.includes(res.result.temporary_password));
+    assert.ok(mail.html.includes(passwordIn(mail)));
     assert.ok(mail.html.includes('JUÁREZ DE ORIENTE S.A. DE C.V.'));
   });
 
-  it('conserva el acceso y avisa que no se envió si el correo falla', async (t) => {
+  it('conserva el acceso y avisa que no se envió si el correo falla, sin mostrar la contraseña', async (t) => {
     t.mock.method(console, 'error', () => {});
     t.mock.method(mailer, 'send', async () => {
       throw new Error('Fallo de envío');
@@ -188,7 +227,8 @@ describe('Correo con el acceso del empleado', () => {
 
     assert.equal(res.statusCode, 201);
     assert.equal(res.result.email_sent, false);
-    assert.equal((await login('e.fallo@jo.com.mx', res.result.temporary_password)).statusCode, 200);
+    assert.equal(res.result.temporary_password, undefined);
+    assert.equal(res.result.account.email, 'e.fallo@jo.com.mx');
   });
 
   it('al reenviar el acceso manda otro correo con la contraseña nueva', async (t) => {
@@ -199,7 +239,7 @@ describe('Correo con el acceso del empleado', () => {
 
     assert.equal(renewed.statusCode, 200);
     assert.equal(renewed.result.email_sent, true);
-    assert.ok(mailsOf(send)[0].text.includes(renewed.result.temporary_password));
+    assert.equal((await login('e.reenvio@jo.com.mx', lastPassword(send))).statusCode, 200);
   });
 
   it('no manda nada si el empleado se da de alta sin correo', async (t) => {
