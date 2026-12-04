@@ -54,6 +54,13 @@ describe('Revisión de una solicitud', () => {
     preview.mockReturnValue(new Promise(() => {}));
   });
 
+  it('el cálculo previo no cuenta la propia solicitud como cruce de fechas', async () => {
+    renderDetail();
+
+    await waitFor(() => expect(preview).toHaveBeenCalled());
+    expect(preview.mock.calls[0][0]).toMatchObject({ employee_id: 2, ignore_notice_id: 7 });
+  });
+
   it('RH la aprueba', async () => {
     approve.mockResolvedValue({ ...pendingRequest, status: 'approved' });
     const onChanged = renderDetail();

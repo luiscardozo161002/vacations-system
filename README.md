@@ -55,6 +55,7 @@ Todas las variables del backend están en [`backend/.env.example`](backend/.env.
 | `DB_NAME`, `DB_USER`, `JWT_SECRET` | Obligatorias |
 | `JWT_SECRET` | Con `NODE_ENV=production`, al menos 32 caracteres |
 | `TRUSTED_PROXIES` | IPs o rangos CIDR (`100.64.0.0/10`) de los proxies delante de la API; vacía si no hay proxy |
+| `COOKIE_SAME_SITE` | `Lax` (por defecto), `Strict` o `None` para las cookies de sesión; ver "Seguridad" |
 | `API_DOCS_ENABLED` | La documentación (`/documentation`, `/swagger.json`) se publica solo si es `true`; por defecto, apagada en producción |
 | `MAX_RESET_REQUESTS_PER_EMAIL`, `MAX_RESET_REQUESTS_PER_IP`, `RESET_REQUESTS_WINDOW_MINUTES` | Tope de correos de recuperación por dirección y por IP dentro de la ventana |
 | `PDF_DEFAULT_PHONE`, `PDF_LOGO_MAX_BYTES` | Teléfono del PDF cuando la empresa no tiene y tamaño máximo del logotipo |
@@ -64,6 +65,9 @@ Una variable inválida detiene el arranque y nombra la variable. Con `NODE_ENV=p
 ## Seguridad
 
 - Los accesos se revocan al instante: desactivar la cuenta, cambiar rol, sedes o contraseña invalida los tokens vigentes (`users.token_version`) y las sesiones de renovación.
+- La sesión del navegador vive en cookies `httpOnly` (`vm_access` y `vm_refresh`, `Secure` en producción): el JavaScript de la página nunca ve los tokens y no se guardan en `localStorage`. Con "Recordarme" la cookie de renovación dura `REFRESH_TOKEN_TTL_DAYS`; sin él se borra al cerrar el navegador. La API acepta cookies solo en peticiones con `Origin` permitido por `CORS_ORIGINS`, y `SameSite` frena el CSRF.
+- Las cookies exigen que la web y la API sean del mismo sitio: en producción usa un dominio propio para cada una (`app.dominio.com` y `api.dominio.com`). Los dominios `*.up.railway.app` son de sitios distintos y el navegador no enviaría las cookies con `Lax`.
+- Los clientes que no son navegador (scripts, Bruno, pruebas) siguen recibiendo `accessToken` y `refreshToken` en el cuerpo de la respuesta y usan `Authorization: Bearer`.
 - Los intentos fallidos de inicio de sesión se cuentan de forma atómica por cuenta (bloqueo tras `MAX_FAILED_LOGIN_ATTEMPTS`) y por IP, y las solicitudes de recuperación por correo y por IP. Los contadores viven en la tabla `rate_limits`, así que valen aunque haya varias instancias; se purgan a diario.
 - Un usuario inexistente, uno con contraseña incorrecta y uno inactivo responden igual hasta que se demuestra la contraseña, y el tiempo de respuesta no distingue entre ellos.
 - Cambiar el correo desde el perfil exige la contraseña actual. Las contraseñas llevan letra y número, entre `PASSWORD_MIN_LENGTH` y 72 caracteres.
@@ -118,7 +122,7 @@ Los Dockerfiles se construyen desde la raíz del repo (`docker build -f backend/
 3. En cada servicio, define la variable `RAILWAY_DOCKERFILE_PATH`: `backend/Dockerfile` en `api` y `frontend/Dockerfile` en `web`.
 4. En `api`, pon el healthcheck en `/api/v1/health`.
 5. Activa "Wait for CI" en ambos para que solo se despliegue lo que pasó las pruebas.
-6. Pon las variables de abajo y genera el dominio público de cada servicio.
+6. Pon las variables de abajo y asigna a cada servicio un dominio propio del mismo sitio (por ejemplo `app.sistemas-cj.com` para `web` y `api.sistemas-cj.com` para `api`): las cookies de sesión no viajan entre los dominios `*.up.railway.app`, que son de sitios distintos.
 
 Variables de `api` (las de `DB_*` referencian al servicio `Postgres`; el resto está en [`backend/.env.example`](backend/.env.example)):
 
@@ -194,21 +198,21 @@ Para bloquear merges con CI en rojo, activa la protección de ramas en `develop`
 ```ts
 const sdk = new VacationsSdk({
   baseUrl: 'http://localhost:3000',
-  storage: myStorage,
   onSessionExpired: () => navigate('/login'),
 });
 
-await sdk.auth.login({ email, password });
+await sdk.auth.restore();
+await sdk.auth.login({ email, password, remember: true });
 const page = await sdk.employees.list({ status: ['active'], page: 1 });
 ```
 
 | Tema | Detalle |
 |---|---|
 | Recursos | `auth`, `health`, `companies`, `branches`, `departments`, `employees`, `shifts`, `notices`, `reasons`, `vacationEntitlements`, `accrualRules`, `users`, `roles`, `permissions`, `rolePermissions`, `auditLog`, `calendar`, `dashboard`, `notifications` |
-| Opciones | `baseUrl` obligatoria; `apiPrefix` (por defecto `/api/v1`), `storage` y `onSessionExpired` opcionales |
+| Opciones | `baseUrl` obligatoria; `apiPrefix` (por defecto `/api/v1`) y `onSessionExpired` opcionales |
 | Clases base | `ApiResource` (cliente y ruta), `ReadResource` (`list`, `get`) y `CrudResource` (más `create`, `update`, `remove`) |
-| Sesión | En un `401` renueva con el refresh token y reintenta una vez; si falla, borra los tokens y llama `onSessionExpired` |
-| Tokens | En memoria por defecto; `storage` con `get()` y `set()` los guarda en otro lugar |
+| Sesión | Las peticiones llevan las cookies (`credentials: 'include'`); en un `401` renueva y reintenta una vez; si falla, llama `onSessionExpired` (solo si había una sesión iniciada) |
+| Tokens | El SDK no los guarda ni los lee: viven en cookies `httpOnly`. `auth.restore()` recupera la sesión al abrir la página |
 
 ## Proxy local con NGINX (Windows)
 

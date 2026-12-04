@@ -42,8 +42,8 @@ const PAGES: Record<string, ReactNode> = {
 function App() {
   const { status, user, can } = useAuth();
 
-  if (status === 'loading') return null;
   if (window.location.pathname === config.resetPasswordPath) return <ResetPasswordPage />;
+  if (status === 'loading') return null;
   if (status === 'anonymous') return <LoginPage />;
   if (user?.must_change_password) return <ChangePasswordPage />;
 

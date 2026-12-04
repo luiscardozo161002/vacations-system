@@ -35,6 +35,22 @@ describe('FormDrawer', () => {
     expect(screen.getByRole('button', { name: 'Crear turno' })).toBeTruthy();
   });
 
+  it('lleva el error a la vista para que se vea aunque el panel esté desplazado', () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const { rerender } = render(drawer());
+    expect(scrollIntoView).not.toHaveBeenCalled();
+
+    rerender(drawer({ error: 'Ya existe un empleado con ese número' }));
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+
+    rerender(drawer({ error: 'Ya existe un empleado con ese número', submitting: false }));
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+
+    rerender(drawer({ error: 'El correo ya está en uso' }));
+    expect(scrollIntoView).toHaveBeenCalledTimes(2);
+  });
+
   it('bloquea los botones mientras envía o cuando el envío está deshabilitado', () => {
     const { rerender } = render(drawer({ submitting: true }));
     expect((screen.getByRole('button', { name: 'Cancelar' }) as HTMLButtonElement).disabled).toBe(true);

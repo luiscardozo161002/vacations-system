@@ -74,6 +74,7 @@ export function AbsenceDetail({ notice, user, can, onClose, onChanged }: Absence
           absence_end_date: notice.absence_end_date,
           absence_start_time: notice.absence_start_time,
           absence_end_time: notice.absence_end_time,
+          ignore_notice_id: notice.notice_id,
         },
         { signal },
       ),

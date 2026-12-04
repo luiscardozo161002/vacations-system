@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { Button } from '../atoms/Button';
 import { Drawer } from './Drawer';
 import { ConfirmDialog } from './Dialog';
@@ -36,6 +36,8 @@ export function FormDrawer({
   children,
 }: FormDrawerProps) {
   const [confirming, setConfirming] = useState(false);
+
+  const showError = useCallback((element: HTMLDivElement | null) => element?.scrollIntoView?.({ block: 'nearest' }), []);
 
   const requestSubmit = () => {
     if (validate && !validate()) return;
@@ -75,7 +77,11 @@ export function FormDrawer({
           </>
         }
       >
-        {error && <FieldError>{error}</FieldError>}
+        {error && (
+          <div key={error} ref={showError}>
+            <FieldError>{error}</FieldError>
+          </div>
+        )}
         <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
           {children}
         </fieldset>
