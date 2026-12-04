@@ -58,3 +58,15 @@ jobs:
 
       - name: Test backend
         run: npm test --workspace=backend
+
+  docker-build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build API image
+        run: docker build -f backend/Dockerfile -t vacations-api .
+
+      - name: Build web image
+        run: docker build -f frontend/Dockerfile -t vacations-web .

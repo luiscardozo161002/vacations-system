@@ -44,6 +44,15 @@ describe('Config', () => {
     assert.deepEqual(config.proxy.trusted, ['127.0.0.2']);
   });
 
+  it('accepts proxy ranges and rejects values that are not addresses', () => {
+    assert.deepEqual(configFor({ TRUSTED_PROXIES: '127.0.0.2, 100.64.0.0/10, fd12::/16' }).proxy.trusted, [
+      '127.0.0.2',
+      '100.64.0.0/10',
+      'fd12::/16',
+    ]);
+    assert.throws(() => configFor({ TRUSTED_PROXIES: '127.0.0.2, proxy.local' }), /TRUSTED_PROXIES/);
+  });
+
   it('has no seed accounts unless they are given', () => {
     const empty = configFor().seed;
 

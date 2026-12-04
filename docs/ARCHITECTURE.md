@@ -137,7 +137,7 @@ flowchart LR
 |---|---|---|
 | Desarrollo sin proxy | `http://localhost:3000` | `TRUSTED_PROXIES` vacío |
 | Desarrollo con proxy | `http://127.0.0.1:8080` (NGINX local) | `HOST=127.0.0.1`, `TRUSTED_PROXIES=127.0.0.2` |
-| Producción con el proxy sirviendo la interfaz y `/api` | vacía, mismo origen | `TRUSTED_PROXIES` con la IP del proxy |
+| Producción con el proxy sirviendo la interfaz y `/api` | vacía, mismo origen | `TRUSTED_PROXIES` con la IP o el rango CIDR del proxy |
 
 - `CORS_ORIGINS` lleva el origen de la interfaz, no el del proxy: el navegador envía como `Origin` la página que hace la llamada.
 - El proxy solo se necesita para probar `X-Forwarded-For` o para producción; en desarrollo se puede ir directo a la API.

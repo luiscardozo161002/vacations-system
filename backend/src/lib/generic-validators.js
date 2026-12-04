@@ -43,6 +43,11 @@ class GenericValidator {
       .default(fallback);
   }
 
+  ipList() {
+    const entry = Joi.string().ip({ version: ['ipv4', 'ipv6'], cidr: 'optional' });
+    return this.list().custom((items, helpers) => (items.every((item) => !entry.validate(item).error) ? items : helpers.error('any.invalid')));
+  }
+
   ip(fallback) {
     return Joi.string()
       .ip({ version: ['ipv4', 'ipv6'], cidr: 'forbidden' })

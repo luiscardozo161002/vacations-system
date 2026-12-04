@@ -259,6 +259,13 @@ describe('IP real del usuario', () => {
     assert.equal(clientIp(request('10.0.0.2', '6.6.6.6, 198.51.100.7'), ['10.0.0.2']), '198.51.100.7');
   });
 
+  it('confía en todo un rango CIDR de proxies', () => {
+    const trusted = ['100.64.0.0/10'];
+
+    assert.equal(clientIp(request('100.64.3.9', '198.51.100.7, 100.64.0.1'), trusted), '198.51.100.7');
+    assert.equal(clientIp(request('100.128.0.1', '198.51.100.7'), trusted), '100.128.0.1');
+  });
+
   it('quita el prefijo de IPv4 dentro de IPv6', () => {
     assert.equal(clientIp(request('::ffff:192.168.1.20'), []), '192.168.1.20');
   });

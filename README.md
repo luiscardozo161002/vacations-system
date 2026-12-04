@@ -54,7 +54,7 @@ Todas las variables del backend están en [`backend/.env.example`](backend/.env.
 |---|---|
 | `DB_NAME`, `DB_USER`, `JWT_SECRET` | Obligatorias |
 | `JWT_SECRET` | Con `NODE_ENV=production`, al menos 32 caracteres |
-| `TRUSTED_PROXIES` | IPs de los proxies delante de la API; vacía si no hay proxy |
+| `TRUSTED_PROXIES` | IPs o rangos CIDR (`100.64.0.0/10`) de los proxies delante de la API; vacía si no hay proxy |
 
 Una variable inválida detiene el arranque y nombra la variable.
 
@@ -86,6 +86,40 @@ npm run user:create --workspace=backend -- --email admin@empresa.com --role SUPE
 - `migrate` crea las tablas, los roles y los permisos.
 - `bootstrap` inserta lo que falte: empresa, sedes, turnos, departamentos, reglas de acumulación, motivos y, si existe el archivo de `SEED_EMPLOYEES_FILE`, los empleados con su saldo del periodo vigente. Es idempotente: no pisa lo que RH ya editó y puede repetirse. Los empleados con menos de un año de antigüedad no reciben saldo porque ninguna regla los cubre.
 - `user:create` da de alta un SUPERUSER o un USER (este último con `--branches JOR_CAMP,JOR_HGO`) con una contraseña temporal que se imprime una sola vez; la persona debe cambiarla al entrar. `--username` es opcional y por defecto sale del correo. Los accesos de empleados se dan desde Empleados, con el correo de acceso.
+
+## Despliegue en Railway
+
+Dos servicios y una base de datos, todos en un proyecto de Railway:
+
+| Servicio | Imagen | Qué hace |
+|---|---|---|
+| `api` | [`backend/Dockerfile`](backend/Dockerfile) | Aplica las migraciones al arrancar y levanta la API |
+| `web` | [`frontend/Dockerfile`](frontend/Dockerfile) | Compila el SDK y el frontend y los sirve con Caddy ([`Caddyfile`](frontend/Caddyfile)) |
+| `Postgres` | plantilla de Railway | Base de datos; `api` la alcanza por la red privada |
+
+Los Dockerfiles se construyen desde la raíz del repo (`docker build -f backend/Dockerfile .`), y el job `docker-build` de [`ci.yml`](.github/workflows/ci.yml) comprueba en cada PR que ambas imágenes compilan. El despliegue lo hace Railway desde su panel, conectado al repo en GitHub, sin CLI ni job de deploy en CI:
+
+1. Crea el proyecto y añade `Postgres` desde la plantilla de bases de datos.
+2. Añade dos servicios desde el repo de GitHub, `api` y `web`, con la rama `main` y el directorio raíz `/`.
+3. En cada servicio, define la variable `RAILWAY_DOCKERFILE_PATH`: `backend/Dockerfile` en `api` y `frontend/Dockerfile` en `web`.
+4. En `api`, pon el healthcheck en `/api/v1/health`.
+5. Activa "Wait for CI" en ambos para que solo se despliegue lo que pasó las pruebas.
+6. Pon las variables de abajo y genera el dominio público de cada servicio.
+
+Variables de `api` (las de `DB_*` referencian al servicio `Postgres`; el resto está en [`backend/.env.example`](backend/.env.example)):
+
+| Variable | Valor |
+|---|---|
+| `NODE_ENV` | `production` |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | `${{Postgres.PGHOST}}`, `${{Postgres.PGPORT}}`, `${{Postgres.PGDATABASE}}`, `${{Postgres.PGUSER}}`, `${{Postgres.PGPASSWORD}}` |
+| `JWT_SECRET` | Cadena aleatoria de al menos 32 caracteres |
+| `FRONTEND_URL`, `CORS_ORIGINS` | Dirección pública de `web` |
+| `TRUSTED_PROXIES` | `100.64.0.0/10`, el rango de la red de Railway; sin él todos los inicios de sesión parecen venir de la misma IP |
+| `MAIL_DRIVER`, `RESEND_API_KEY`, `MAIL_FROM` | `resend`, la llave y un remitente del dominio verificado |
+
+Variables de `web` (se hornean al compilar, así que cambiarlas exige redesplegar): `VITE_API_BASE_URL` con la dirección pública de `api`, y las de [`frontend/.env.example`](frontend/.env.example) que cambien respecto a `api` (`VITE_APP_NAME`, `VITE_RESET_PASSWORD_PATH`, `VITE_PASSWORD_MIN_LENGTH`, `VITE_LOCKOUT_MINUTES`).
+
+La carga inicial (`bootstrap` y `user:create`) se corre una vez desde tu equipo contra la base de producción. En la pestaña de conexión de `Postgres` activa el acceso público y copia host, puerto, usuario, contraseña y base; exporta `NODE_ENV=production`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` y `JWT_SECRET` en tu terminal (sin guardarlos en `backend/.env`), corre los dos comandos de "Arranque de producción" y desactiva el acceso público al terminar.
 
 ## Comandos
 
