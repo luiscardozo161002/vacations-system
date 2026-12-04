@@ -1,26 +1,43 @@
-'use strict';
-
+const CrudRepository = require('../../lib/crud/crud-repository');
 const RolePermission = require('./model');
 const { COLUMNS } = require('./fields');
 
-const list = async ({ role_id, permission_id, page = 1, pageSize = 50 }) => {
-  const query = RolePermission.query().select(COLUMNS).orderBy(['role_id', 'permission_id']);
+class RolePermissionRepository extends CrudRepository {
+  constructor() {
+    super({ model: RolePermission, columns: COLUMNS, primaryKey: 'role_id' });
+    this.defaultSort = [
+      { column: 'role_id', order: 'asc' },
+      { column: 'permission_id', order: 'asc' },
+    ];
+  }
 
-  if (role_id !== undefined) query.where('role_id', role_id);
-  if (permission_id !== undefined) query.where('permission_id', permission_id);
+  applyFilters(query, filters) {
+    if (filters.role_id !== undefined) query.where('role_id', filters.role_id);
+    if (filters.permission_id !== undefined) query.where('permission_id', filters.permission_id);
+    return super.applyFilters(query, filters);
+  }
 
-  const { results, total } = await query.page(page - 1, pageSize);
+  findById(roleId, permissionId) {
+    return this.baseQuery().findById([roleId, permissionId]);
+  }
 
-  return { data: results, pagination: { page, pageSize, total } };
-};
+  create(data) {
+    return this.model
+      .query()
+      .insert({ ...data, status: 'active' })
+      .onConflict(['role_id', 'permission_id'])
+      .merge({ status: 'active' })
+      .returning(this.columns);
+  }
 
-const findById = (roleId, permissionId) => RolePermission.query().select(COLUMNS).findById([roleId, permissionId]);
+  async remove(roleId, permissionId) {
+    const [rolePermission] = await this.model
+      .query()
+      .where({ role_id: roleId, permission_id: permissionId })
+      .patch({ status: 'inactive' })
+      .returning(this.columns);
+    return rolePermission ?? null;
+  }
+}
 
-const create = (data) => RolePermission.query().insert(data).returning(COLUMNS);
-
-const remove = async (roleId, permissionId) => {
-  const rolePermission = await RolePermission.query().deleteById([roleId, permissionId]).returning(COLUMNS);
-  return rolePermission || null;
-};
-
-module.exports = { list, findById, create, remove };
+module.exports = new RolePermissionRepository();

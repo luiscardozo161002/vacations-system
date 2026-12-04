@@ -1,46 +1,88 @@
-'use strict';
-
+const CrudService = require('../../lib/crud/crud-service');
 const repository = require('./repository');
-const { AppError } = require('../../lib/app-error');
+const db = require('../../db');
+const config = require('../../config');
 const password = require('../../lib/password');
+const { AppError } = require('../../lib/app-error');
+const tokenGuard = require('../../lib/token-guard');
 const { EDITABLE_FIELDS } = require('./fields');
 
-const pick = (data) => {
-  const result = {};
-  for (const field of EDITABLE_FIELDS) {
-    if (data[field] !== undefined) result[field] = data[field];
-  }
-  return result;
-};
+const ACCESS_FIELDS = ['password_hash', 'role_id', 'status'];
 
-const list = (filters) => repository.list(filters);
-
-const findById = async (userId) => {
-  const user = await repository.findById(userId);
-  if (!user) throw new AppError('USER_NOT_FOUND', 'El usuario no existe');
-  return user;
-};
-
-const create = async (data) => {
-  const payload = { ...pick(data), password_hash: await password.hash(data.password) };
-  return repository.create(payload);
-};
-
-const update = async (userId, data) => {
-  const payload = pick(data);
-  if (data.password !== undefined) {
-    payload.password_hash = await password.hash(data.password);
+class UserService extends CrudService {
+  async list(filters, scope) {
+    const page = await super.list(filters, scope);
+    return { ...page, data: await this.describeAll(page.data) };
   }
 
-  const user = await repository.update(userId, payload);
-  if (!user) throw new AppError('USER_NOT_FOUND', 'El usuario no existe');
-  return user;
-};
+  async findById(id, scope) {
+    return this.describe(await super.findById(id, scope));
+  }
 
-const remove = async (userId) => {
-  const user = await repository.remove(userId);
-  if (!user) throw new AppError('USER_NOT_FOUND', 'El usuario no existe');
-  return user;
-};
+  async create(data) {
+    const role = await db('roles').where('role_id', data.role_id).first('role_code');
+    if (role?.role_code === config.roles.employee) {
+      throw new AppError('EMPLOYEE_ACCOUNT_FROM_EMPLOYEE', 'Las cuentas de empleado se crean desde el perfil del empleado');
+    }
+    const user = await this.repository.create({ ...this.pick(data), password_hash: await password.hash(data.password) });
+    return this.describe(user);
+  }
 
-module.exports = { list, findById, create, update, remove };
+  async update(id, data, scope) {
+    const changes = this.pick(data);
+    if (data.password !== undefined) changes.password_hash = await password.hash(data.password);
+    const user = this.found(await this.repository.update(id, changes, scope));
+    if (ACCESS_FIELDS.some((field) => field in changes)) await this.revokeAccess(id);
+    return this.describe(user);
+  }
+
+  async revokeAccess(id) {
+    await tokenGuard.revoke(id);
+    await db('user_sessions').where('user_id', id).whereNull('revoked_at').update({ revoked_at: db.fn.now() });
+  }
+
+  async findBranches(id, scope) {
+    await super.findById(id, scope);
+    return this.repository.findBranches(id);
+  }
+
+  async replaceBranches(id, branchIds, scope) {
+    await super.findById(id, scope);
+    await this.repository.replaceBranches(id, [...new Set(branchIds)]);
+    await tokenGuard.revoke(id);
+    return this.repository.findBranches(id);
+  }
+
+  async describe(user) {
+    return (await this.describeAll([user]))[0];
+  }
+
+  async describeAll(users) {
+    const [roles, employees, branches] = await Promise.all([
+      db('roles').whereIn('role_id', users.map((user) => user.role_id)).select('role_id', 'role_code'),
+      db('employees')
+        .whereIn('employee_id', users.map((user) => user.employee_id).filter(Boolean))
+        .select('employee_id', 'employee_name'),
+      db('user_branches as ub')
+        .join('branches as b', 'b.branch_id', 'ub.branch_id')
+        .whereIn('ub.user_id', users.map((user) => user.user_id))
+        .orderBy('b.branch_id')
+        .select('ub.user_id', 'b.code'),
+    ]);
+    const roleOf = new Map(roles.map((role) => [role.role_id, role.role_code]));
+    const employeeOf = new Map(employees.map((employee) => [employee.employee_id, employee.employee_name]));
+
+    return users.map((user) => ({
+      ...user,
+      role_code: roleOf.get(user.role_id) ?? null,
+      employee_name: employeeOf.get(user.employee_id) ?? null,
+      branch_codes: branches.filter((branch) => branch.user_id === user.user_id).map((branch) => branch.code),
+    }));
+  }
+}
+
+module.exports = new UserService({
+  repository,
+  editableFields: EDITABLE_FIELDS,
+  notFound: { code: 'USER_NOT_FOUND', message: 'El usuario no existe' },
+});

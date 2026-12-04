@@ -1,31 +1,16 @@
-'use strict';
-
+const CrudRepository = require('../../lib/crud/crud-repository');
 const VacationAccrualRule = require('./model');
 const { COLUMNS } = require('./fields');
 
-const list = async ({ status, effective_year, page = 1, pageSize = 20 }) => {
-  const query = VacationAccrualRule.query().select(COLUMNS).orderBy('years_from');
+class VacationAccrualRuleRepository extends CrudRepository {
+  constructor() {
+    super({ model: VacationAccrualRule, columns: COLUMNS, primaryKey: 'rule_id' });
+  }
 
-  if (status !== undefined) query.where('status', status);
-  if (effective_year !== undefined) query.where('effective_year', effective_year);
+  applyFilters(query, filters) {
+    if (filters.effective_year !== undefined) query.where('effective_year', filters.effective_year);
+    return super.applyFilters(query, filters);
+  }
+}
 
-  const { results, total } = await query.page(page - 1, pageSize);
-
-  return { data: results, pagination: { page, pageSize, total } };
-};
-
-const findById = (ruleId) => VacationAccrualRule.query().select(COLUMNS).findById(ruleId);
-
-const create = (data) => VacationAccrualRule.query().insert(data).returning(COLUMNS);
-
-const update = async (ruleId, data) => {
-  const [rule] = await VacationAccrualRule.query().where('rule_id', ruleId).patch(data).returning(COLUMNS);
-  return rule || null;
-};
-
-const remove = async (ruleId) => {
-  const rule = await VacationAccrualRule.query().deleteById(ruleId).returning(COLUMNS);
-  return rule || null;
-};
-
-module.exports = { list, findById, create, update, remove };
+module.exports = new VacationAccrualRuleRepository();

@@ -2,7 +2,7 @@
   "name": "@vacations/sdk",
   "version": "0.1.0",
   "private": true,
-  "description": "SDK en TypeScript para consumir la API del sistema de vacaciones, organizado por recursos (resource-based client).",
+  "description": "SDK System Vacation Management.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
@@ -10,9 +10,11 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "dev": "tsc -p tsconfig.json --watch"
+    "dev": "tsc -p tsconfig.json --watch",
+    "test": "tsc -p tsconfig.test.json && node --test \"build/test/**/*.test.js\""
   },
   "devDependencies": {
-    "typescript": "^5.6.3"
+    "typescript": "^5.6.3",
+    "@types/node": "^24.19.2"
   }
 }

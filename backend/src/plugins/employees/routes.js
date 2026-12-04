@@ -1,71 +1,68 @@
-'use strict';
-
+const CrudRoutes = require('../../lib/crud/crud-routes');
 const service = require('./service');
 const schemas = require('./schemas');
 
-const employeesPlugin = {
-  name: 'employees-plugin',
-  version: '1.0.0',
-  register: (server) => {
-    server.route([
-      {
-        method: 'GET',
-        path: '/api/v1/employees',
-        options: {
-          description: 'List employees with pagination and optional filters by department and status',
-          tags: ['api', 'employees'],
-          validate: { query: schemas.list },
-        },
-        handler: (request) => service.list(request.query),
-      },
-      {
-        method: 'GET',
-        path: '/api/v1/employees/{employeeId}',
-        options: {
-          description: 'Get a single employee by ID',
-          tags: ['api', 'employees'],
-          validate: { params: schemas.params },
-        },
-        handler: (request) => service.findById(request.params.employeeId),
-      },
-      {
-        method: 'POST',
-        path: '/api/v1/employees',
-        options: {
-          description: 'Create a new employee',
-          tags: ['api', 'employees'],
-          validate: { payload: schemas.create },
-        },
-        handler: async (request, h) => {
-          const employee = await service.create(request.payload);
-          return h.response(employee).code(201);
-        },
-      },
-      {
-        method: 'PATCH',
-        path: '/api/v1/employees/{employeeId}',
-        options: {
-          description: 'Update an existing employee',
-          tags: ['api', 'employees'],
-          validate: { params: schemas.params, payload: schemas.update },
-        },
-        handler: (request) => service.update(request.params.employeeId, request.payload),
-      },
-      {
-        method: 'DELETE',
-        path: '/api/v1/employees/{employeeId}',
-        options: {
-          description: 'Permanently delete an existing employee',
-          tags: ['api', 'employees'],
-          validate: { params: schemas.params },
-        },
-        handler: async (request, h) => {
-          await service.remove(request.params.employeeId);
-          return h.response().code(204);
-        },
-      },
-    ]);
-  },
-};
+class EmployeeRoutes extends CrudRoutes {
+  routes() {
+    return [this.exportRoute(), ...super.routes(), this.accessRoute()];
+  }
 
-module.exports = employeesPlugin;
+  exportRoute() {
+    return this.route({
+      action: 'export',
+      method: 'GET',
+      path: `${this.path}/export`,
+      description: 'Download the filtered employees as CSV',
+      permission: this.permissions.view,
+      validate: { query: this.schemas.exportQuery },
+      handler: async (request, h) => {
+        const csv = await this.service.exportCsv(request.query, this.scope(request));
+        const today = new Date().toISOString().slice(0, 10);
+        return h
+          .response(csv)
+          .type('text/csv; charset=utf-8')
+          .header('content-disposition', `attachment; filename="empleados-${today}.csv"`);
+      },
+    });
+  }
+
+  accessRoute() {
+    return this.route({
+      action: 'access',
+      method: 'POST',
+      path: `${this.itemPath()}/access`,
+      description: 'Create or renew the employee account with a temporary password',
+      permission: this.permissions.update,
+      validate: { params: this.schemas.params, payload: this.schemas.access },
+      handler: (request) =>
+        this.service.resendAccess(request.params.employeeId, request.payload?.email, this.scope(request)),
+    });
+  }
+}
+
+module.exports = new EmployeeRoutes({
+  name: 'employees',
+  tag: 'employees',
+  path: '/api/v1/employees',
+  idParam: 'employeeId',
+  primaryKey: 'employee_id',
+  label: { singular: 'employee', plural: 'employees' },
+  permissions: {
+    view: 'employees:view',
+    create: 'employees:create',
+    update: 'employees:update',
+    delete: 'employees:delete',
+  },
+  schemas,
+  service,
+  audit: {
+    entity: 'employee',
+    events: {
+      create: 'EMPLOYEE_CREATED',
+      update: 'EMPLOYEE_UPDATED',
+      remove: 'EMPLOYEE_DEACTIVATED',
+      access: 'EMPLOYEE_ACCESS_GRANTED',
+      export: 'EMPLOYEES_EXPORTED',
+    },
+  },
+}).plugin();

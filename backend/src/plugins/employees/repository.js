@@ -1,35 +1,56 @@
-'use strict';
-
-const db = require('../../db');
+const CrudRepository = require('../../lib/crud/crud-repository');
 const Employee = require('./model');
 const { COLUMNS } = require('./fields');
+const { whereAnyOf, whereDateBetween } = require('../../lib/list-query');
+const { whereEmployee } = require('../../lib/employee-filter');
+const { employeeOrder } = require('../../lib/employee-order');
 
-const list = async ({ department_id, status, page = 1, pageSize = 10 }) => {
-  const query = Employee.query().select(COLUMNS).orderBy('employee_id');
+class EmployeeRepository extends CrudRepository {
+  constructor() {
+    super({ model: Employee, columns: COLUMNS, primaryKey: 'employee_id', hasUpdatedAt: true });
+  }
 
-  if (department_id !== undefined) query.where('department_id', department_id);
-  if (status !== undefined) query.where('status', status);
+  defaultSortFor(scope) {
+    return employeeOrder('employees.employee_id', scope);
+  }
 
-  const { results, total } = await query.page(page - 1, pageSize);
+  restrictToScope(query, scope) {
+    return scope.restrictEmployees(query, 'employees.employee_id');
+  }
 
-  return { data: results, pagination: { page, pageSize, total } };
-};
+  applyFilters(query, { status, hired_from, hired_to, ...filters }) {
+    whereEmployee(query, 'employees.employee_id', filters);
+    whereAnyOf(query, 'employees.status', status);
+    return whereDateBetween(query, 'employees.start_date', hired_from, hired_to);
+  }
 
-const findById = (employeeId) => Employee.query().select(COLUMNS).findById(employeeId);
+  exportRows(filters, scope) {
+    const query = this.model.query();
+    this.restrictToScope(query, scope);
+    this.applyFilters(query, filters);
 
-const create = (data) => Employee.query().insert(data).returning(COLUMNS);
+    return query
+      .join('departments as d', 'd.department_id', 'employees.department_id')
+      .join('branches as b', 'b.branch_id', 'd.branch_id')
+      .leftJoin('shifts as s', 's.shift_id', 'employees.shift_id')
+      .leftJoin('users as u', 'u.employee_id', 'employees.employee_id')
+      .orderBy(employeeOrder('employees.employee_id', scope))
+      .select(
+        'employees.employee_number',
+        'employees.employee_name',
+        'b.code as branch_code',
+        'd.department_name',
+        's.shift_name',
+        'employees.start_date',
+        'employees.birth_date',
+        'u.email',
+        'employees.status'
+      );
+  }
 
-const update = async (employeeId, data) => {
-  const [employee] = await Employee.query()
-    .where('employee_id', employeeId)
-    .patch({ ...data, updated_at: db.fn.now() })
-    .returning(COLUMNS);
-  return employee || null;
-};
+  create(data, trx) {
+    return this.model.query(trx).insert(data).returning(this.columns);
+  }
+}
 
-const remove = async (employeeId) => {
-  const employee = await Employee.query().deleteById(employeeId).returning(COLUMNS);
-  return employee || null;
-};
-
-module.exports = { list, findById, create, update, remove };
+module.exports = new EmployeeRepository();

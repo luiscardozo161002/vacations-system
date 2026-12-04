@@ -1,37 +1,52 @@
-'use strict';
-
+const CrudService = require('../../lib/crud/crud-service');
 const repository = require('./repository');
+const db = require('../../db');
 const { AppError } = require('../../lib/app-error');
 const { EDITABLE_FIELDS } = require('./fields');
 
-const pick = (data) => {
-  const result = {};
-  for (const field of EDITABLE_FIELDS) {
-    if (data[field] !== undefined) result[field] = data[field];
+class ShiftService extends CrudService {
+  async list(filters, scope) {
+    const page = await super.list(filters);
+    return { ...page, data: await this.withEmployeeCounts(page.data, scope) };
   }
-  return result;
-};
 
-const list = (filters) => repository.list(filters);
+  async create(data) {
+    const shift = await super.create(data);
+    return this.findById(shift.shift_id);
+  }
 
-const findById = async (shiftId) => {
-  const shift = await repository.findById(shiftId);
-  if (!shift) throw new AppError('SHIFT_NOT_FOUND', 'El turno no existe');
-  return shift;
-};
+  async update(id, data) {
+    await super.update(id, data);
+    return this.findById(id);
+  }
 
-const create = (data) => repository.create(pick(data));
+  async replaceSchedule(id, days) {
+    await this.findById(id);
 
-const update = async (shiftId, data) => {
-  const shift = await repository.update(shiftId, pick(data));
-  if (!shift) throw new AppError('SHIFT_NOT_FOUND', 'El turno no existe');
-  return shift;
-};
+    const invalidDay = days.find((day) => day.is_working_day && day.check_out_time <= day.check_in_time);
+    if (invalidDay) {
+      throw new AppError('INVALID_SCHEDULE', `La salida debe ser después de la entrada (día ${invalidDay.day_of_week})`);
+    }
 
-const remove = async (shiftId) => {
-  const shift = await repository.remove(shiftId);
-  if (!shift) throw new AppError('SHIFT_NOT_FOUND', 'El turno no existe');
-  return shift;
-};
+    await this.repository.replaceSchedule(id, days);
+    return this.findById(id);
+  }
 
-module.exports = { list, findById, create, update, remove };
+  async withEmployeeCounts(shifts, scope) {
+    const counts = await scope
+      .restrictEmployees(db('employees'), 'employee_id')
+      .whereIn('shift_id', shifts.map((shift) => shift.shift_id))
+      .where('status', 'active')
+      .groupBy('shift_id')
+      .select('shift_id', db.raw('COUNT(*)::int AS total'));
+    const countOf = new Map(counts.map((row) => [row.shift_id, row.total]));
+
+    return shifts.map((shift) => ({ ...shift, active_employees: countOf.get(shift.shift_id) ?? 0 }));
+  }
+}
+
+module.exports = new ShiftService({
+  repository,
+  editableFields: EDITABLE_FIELDS,
+  notFound: { code: 'SHIFT_NOT_FOUND', message: 'El turno no existe' },
+});

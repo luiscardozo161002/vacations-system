@@ -1,10 +1,14 @@
-'use strict';
-
 const bcrypt = require('bcryptjs');
+const config = require('../config');
 
-const SALT_ROUNDS = 10;
+class PasswordHasher {
+  hash(plain) {
+    return bcrypt.hash(plain, config.security.saltRounds);
+  }
 
-const hash = (plain) => bcrypt.hash(plain, SALT_ROUNDS);
-const verify = (plain, hashed) => bcrypt.compare(plain, hashed);
+  verify(plain, hashed) {
+    return bcrypt.compare(plain, hashed);
+  }
+}
 
-module.exports = { hash, verify };
+module.exports = new PasswordHasher();

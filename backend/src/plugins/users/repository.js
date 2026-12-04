@@ -1,36 +1,38 @@
-'use strict';
-
+const CrudRepository = require('../../lib/crud/crud-repository');
 const db = require('../../db');
 const User = require('./model');
 const { SAFE_COLUMNS } = require('./fields');
+const { whereAnyOf } = require('../../lib/list-query');
 
-const list = async ({ role_id, status, employee_id, page = 1, pageSize = 20 }) => {
-  const query = User.query().select(SAFE_COLUMNS).orderBy('username');
+const BRANCH_COLUMNS = ['b.branch_id', 'b.company_id', 'b.code', 'b.branch_name'];
 
-  if (role_id !== undefined) query.where('role_id', role_id);
-  if (status !== undefined) query.where('status', status);
-  if (employee_id !== undefined) query.where('employee_id', employee_id);
+class UserRepository extends CrudRepository {
+  constructor() {
+    super({ model: User, columns: SAFE_COLUMNS, primaryKey: 'user_id', hasUpdatedAt: true, hidesInactive: true });
+  }
 
-  const { results, total } = await query.page(page - 1, pageSize);
+  applyFilters(query, filters) {
+    whereAnyOf(query, 'role_id', filters.role_id);
+    if (filters.employee_id !== undefined) query.where('employee_id', filters.employee_id);
+    return super.applyFilters(query, filters);
+  }
 
-  return { data: results, pagination: { page, pageSize, total } };
-};
+  findBranches(userId) {
+    return db('user_branches as ub')
+      .join('branches as b', 'b.branch_id', 'ub.branch_id')
+      .where('ub.user_id', userId)
+      .orderBy('b.branch_id')
+      .select(BRANCH_COLUMNS);
+  }
 
-const findById = (userId) => User.query().select(SAFE_COLUMNS).findById(userId);
+  replaceBranches(userId, branchIds) {
+    return db.transaction(async (trx) => {
+      await trx('user_branches').where('user_id', userId).del();
+      if (branchIds.length) {
+        await trx('user_branches').insert(branchIds.map((branch_id) => ({ user_id: userId, branch_id })));
+      }
+    });
+  }
+}
 
-const create = (data) => User.query().insert(data).returning(SAFE_COLUMNS);
-
-const update = async (userId, data) => {
-  const [user] = await User.query()
-    .where('user_id', userId)
-    .patch({ ...data, updated_at: db.fn.now() })
-    .returning(SAFE_COLUMNS);
-  return user || null;
-};
-
-const remove = async (userId) => {
-  const user = await User.query().deleteById(userId).returning(SAFE_COLUMNS);
-  return user || null;
-};
-
-module.exports = { list, findById, create, update, remove };
+module.exports = new UserRepository();

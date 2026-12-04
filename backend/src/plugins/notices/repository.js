@@ -1,32 +1,65 @@
-'use strict';
-
+const CrudRepository = require('../../lib/crud/crud-repository');
+const db = require('../../db');
 const Notice = require('./model');
 const { COLUMNS } = require('./fields');
+const { whereAnyOf } = require('../../lib/list-query');
+const { whereEmployee } = require('../../lib/employee-filter');
 
-const list = async ({ employee_id, reason_id, status, page = 1, pageSize = 20 }) => {
-  const query = Notice.query().select(COLUMNS).orderBy('request_date', 'desc');
+class NoticeRepository extends CrudRepository {
+  constructor() {
+    super({ model: Notice, columns: COLUMNS, primaryKey: 'notice_id' });
+  }
 
-  if (employee_id !== undefined) query.where('employee_id', employee_id);
-  if (reason_id !== undefined) query.where('reason_id', reason_id);
-  if (status !== undefined) query.where('status', status);
+  restrictToScope(query, scope) {
+    return scope.restrictEmployees(query, 'employee_id');
+  }
 
-  const { results, total } = await query.page(page - 1, pageSize);
+  applyFilters(query, filters) {
+    const { employee_id, reason_id, kind, status, from, to } = filters;
 
-  return { data: results, pagination: { page, pageSize, total } };
-};
+    whereAnyOf(query, 'employee_id', employee_id);
+    whereEmployee(query, 'employee_id', filters);
+    whereAnyOf(query, 'reason_id', reason_id);
+    whereAnyOf(query, 'kind', kind);
+    whereAnyOf(query, 'status', status);
+    if (from !== undefined) query.where('absence_end_date', '>=', from);
+    if (to !== undefined) query.where('absence_start_date', '<=', to);
+    return query;
+  }
 
-const findById = (noticeId) => Notice.query().select(COLUMNS).findById(noticeId);
+  create(data, trx) {
+    return this.model.query(trx).insert(data).returning(this.columns);
+  }
 
-const create = (data) => Notice.query().insert(data).returning(COLUMNS);
+  async patchById(noticeId, data, trx) {
+    const [notice] = await this.model.query(trx).where('notice_id', noticeId).patch(data).returning(this.columns);
+    return notice;
+  }
 
-const update = async (noticeId, data) => {
-  const [notice] = await Notice.query().where('notice_id', noticeId).patch(data).returning(COLUMNS);
-  return notice || null;
-};
+  async transition(noticeId, { from, to, onlyBeforeStart = [] }, patch, trx) {
+    const [notice] = await this.model
+      .query(trx)
+      .where('notice_id', noticeId)
+      .where((query) => {
+        query.whereIn(
+          'status',
+          from.filter((status) => !onlyBeforeStart.includes(status))
+        );
+        if (onlyBeforeStart.length) {
+          query.orWhere((future) =>
+            future.whereIn('status', onlyBeforeStart).where('absence_start_date', '>', db.raw('CURRENT_DATE'))
+          );
+        }
+      })
+      .patch({ ...patch, status: to })
+      .returning(this.columns);
+    return notice ?? null;
+  }
 
-const remove = async (noticeId) => {
-  const notice = await Notice.query().deleteById(noticeId).returning(COLUMNS);
-  return notice || null;
-};
+  async findReviewActions(userId) {
+    const row = await db('users').where('user_id', userId).first('review_actions');
+    return row?.review_actions ?? [];
+  }
+}
 
-module.exports = { list, findById, create, update, remove };
+module.exports = new NoticeRepository();

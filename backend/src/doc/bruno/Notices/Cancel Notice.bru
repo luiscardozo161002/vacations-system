@@ -1,0 +1,21 @@
+meta {
+  name: Cancel Notice
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/api/v1/notices/:noticeId/cancel
+  body: none
+  auth: inherit
+}
+
+params:path {
+  noticeId: 1
+}
+
+docs {
+  RH (con la accion `cancel`) cancela una pendiente o una aprobada que todavia no empieza. El empleado solo cancela sus solicitudes pendientes.
+
+  Errores: `404 NOTICE_NOT_FOUND`, `409 INVALID_TRANSITION` (por ejemplo "la ausencia ya empezo"), `403 REVIEW_ACTION_FORBIDDEN`.
+}

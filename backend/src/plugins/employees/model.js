@@ -1,4 +1,5 @@
 const { Model } = require('objection');
+const config = require('../../config');
 
 class Employee extends Model {
   static get tableName() {
@@ -12,16 +13,16 @@ class Employee extends Model {
   static get jsonSchema() {
     return {
       type: 'object',
-      required: ['department_id', 'shift_id', 'folio', 'employee_number', 'employee_name', 'start_date'],
+      required: ['department_id', 'employee_number', 'employee_name', 'start_date'],
       additionalProperties: false,
       properties: {
         employee_id: { type: 'integer' },
         department_id: { type: 'integer' },
-        shift_id: { type: 'integer' },
-        folio: { type: 'string', maxLength: 10 },
-        employee_number: { type: 'string', maxLength: 20 },
+        shift_id: { type: ['integer', 'null'] },
+        employee_number: { type: 'string', pattern: `^\\d{${config.employee.numberLength}}$` },
         employee_name: { type: 'string', maxLength: 150 },
         start_date: { type: 'string', format: 'date' },
+        birth_date: { type: ['string', 'null'], format: 'date' },
         status: { type: 'string', enum: ['active', 'inactive'] },
         created_at: { type: 'string' },
         updated_at: { type: 'string' },

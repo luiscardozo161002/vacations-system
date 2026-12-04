@@ -1,97 +1,80 @@
-import { HttpClient } from '../http-client';
+import { HttpClient } from '../core/http-client';
+import { CrudResource } from '../core/crud-resource';
+import type { AccountStatus, EmployeeFilterParams, ListParams, OneOrMany, RecordStatus } from '../types/common';
 
-export type EmployeeStatus = 'active' | 'inactive';
+export type EmployeeStatus = RecordStatus;
 
 export interface Employee {
   employee_id: number;
   department_id: number;
-  shift_id: number;
-  folio: string;
+  shift_id: number | null;
   employee_number: string;
   employee_name: string;
   start_date: string;
-  status: EmployeeStatus;
+  birth_date: string | null;
+  status: RecordStatus;
   created_at: string;
   updated_at: string;
+  account?: EmployeeAccount | null;
 }
 
-export interface ListEmployeesParams {
-  department_id?: number;
-  status?: EmployeeStatus;
-  page?: number;
-  pageSize?: number;
+export interface EmployeeAccount {
+  user_id: number;
+  username: string;
+  email: string;
+  status: AccountStatus;
+  must_change_password: boolean;
+  temporary_password_expires_at: string | null;
+  last_login_at: string | null;
+  role_code: string;
 }
 
-export interface EmployeesPage {
-  data: Employee[];
-  pagination: {
-    page: number;
-    pageSize: number;
-    total: number;
-  };
+export interface EmployeeAccess {
+  account: EmployeeAccount;
+  temporary_password: string;
+  email_sent: boolean;
 }
+
+export interface CreatedEmployee extends Employee {
+  temporary_password?: string;
+  email_sent?: boolean;
+}
+
+export interface ListEmployeesParams extends ListParams, EmployeeFilterParams {
+  status?: OneOrMany<RecordStatus>;
+  hired_from?: string;
+  hired_to?: string;
+}
+
+export type ExportEmployeesParams = Omit<ListEmployeesParams, keyof ListParams>;
 
 export interface CreateEmployeeInput {
   department_id: number;
-  shift_id: number;
-  folio: string;
+  shift_id?: number | null;
   employee_number: string;
   employee_name: string;
   start_date: string;
-  status?: EmployeeStatus;
+  birth_date?: string | null;
+  status?: RecordStatus;
+  email?: string;
 }
 
-export interface UpdateEmployeeInput {
-  department_id?: number;
-  shift_id?: number;
-  folio?: string;
-  employee_number?: string;
-  employee_name?: string;
-  start_date?: string;
-  status?: EmployeeStatus;
-}
+export type UpdateEmployeeInput = Partial<Omit<CreateEmployeeInput, 'email'>>;
 
-const buildQueryString = (params: ListEmployeesParams): string => {
-  const query = new URLSearchParams();
-
-  if (params.department_id !== undefined) query.set('department_id', String(params.department_id));
-  if (params.status !== undefined) query.set('status', params.status);
-  if (params.page !== undefined) query.set('page', String(params.page));
-  if (params.pageSize !== undefined) query.set('pageSize', String(params.pageSize));
-
-  const qs = query.toString();
-  return qs ? `?${qs}` : '';
-};
-
-
-export class EmployeesResource {
-  constructor(private readonly http: HttpClient) {}
-
-  list(params: ListEmployeesParams = {}): Promise<EmployeesPage> {
-    return this.http.request<EmployeesPage>(`/api/v1/employees${buildQueryString(params)}`, {
-      method: 'GET',
-    });
+export class EmployeesResource extends CrudResource<Employee, ListEmployeesParams, CreateEmployeeInput, UpdateEmployeeInput> {
+  constructor(http: HttpClient) {
+    super(http, '/employees');
   }
 
-  get(employeeId: number): Promise<Employee> {
-    return this.http.request<Employee>(`/api/v1/employees/${employeeId}`, { method: 'GET' });
+  override create(input: CreateEmployeeInput): Promise<CreatedEmployee> {
+    return this.http.request<CreatedEmployee>(this.path, { method: 'POST', body: input });
   }
 
-  create(input: CreateEmployeeInput): Promise<Employee> {
-    return this.http.request<Employee>('/api/v1/employees', {
-      method: 'POST',
-      body: JSON.stringify(input),
-    });
+  exportCsv(params?: ExportEmployeesParams): Promise<Blob> {
+    return this.http.requestBlob(`${this.path}/export`, { query: params });
   }
 
-  update(employeeId: number, input: UpdateEmployeeInput): Promise<Employee> {
-    return this.http.request<Employee>(`/api/v1/employees/${employeeId}`, {
-      method: 'PATCH',
-      body: JSON.stringify(input),
-    });
-  }
-
-  remove(employeeId: number): Promise<void> {
-    return this.http.request<void>(`/api/v1/employees/${employeeId}`, { method: 'DELETE' });
+  grantAccess(id: number, email?: string): Promise<EmployeeAccess> {
+    return this.http.request<EmployeeAccess>(`${this.path}/${id}/access`, { method: 'POST', body: email ? { email } : {} });
   }
 }

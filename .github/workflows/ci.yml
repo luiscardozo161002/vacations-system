@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create backend env
+        run: cp backend/.env.example backend/.env
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install
+        run: npm ci --legacy-peer-deps
+
+      - name: Lint backend
+        run: npm run lint --workspace=backend
+
+      - name: Lint frontend
+        run: npm run lint --workspace=frontend
+
+      - name: Build SDK
+        run: npm run build --workspace=sdk
+
+      - name: Test SDK
+        run: npm test --workspace=sdk
+
+      - name: Typecheck and build frontend
+        run: npm run build --workspace=frontend
+
+      - name: Test frontend
+        run: npm test --workspace=frontend
+
+      - name: Test backend
+        run: npm test --workspace=backend
+
+  docker-build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build API image
+        run: docker build -f backend/Dockerfile -t vacations-api .
+
+      - name: Build web image
+        run: docker build -f frontend/Dockerfile --build-arg VITE_API_BASE_URL=https://api.example.com -t vacations-web .

@@ -1,6 +1,8 @@
 'use strict';
 
 const Joi = require('joi');
+const { listOf, pageSize } = require('../../lib/list-query');
+const { newPassword } = require('../../lib/password-policy');
 
 const id = Joi.number().integer().positive();
 
@@ -10,9 +12,10 @@ const fields = {
   username: Joi.string().max(50),
   email: Joi.string().email().max(120),
   status: Joi.string().valid('active', 'inactive', 'locked'),
+  review_actions: Joi.array().items(Joi.string().valid('approve', 'reject', 'cancel')).unique(),
 };
 
-const password = Joi.string().min(8).max(100);
+const password = newPassword();
 
 const create = Joi.object({
   employee_id: fields.employee_id,
@@ -20,6 +23,7 @@ const create = Joi.object({
   username: fields.username.required(),
   email: fields.email.required(),
   status: fields.status.default('active'),
+  review_actions: fields.review_actions,
   password: password.required(),
 }).unknown(false);
 
@@ -29,12 +33,17 @@ const params = Joi.object({
   userId: id.required(),
 });
 
-const list = Joi.object({
-  role_id: id,
-  status: Joi.string().valid('active', 'inactive', 'locked'),
-  employee_id: id,
-  page: Joi.number().integer().min(1).default(1),
-  pageSize: Joi.number().integer().min(1).max(100).default(20),
+const branches = Joi.object({
+  branch_ids: Joi.array().items(id).required(),
 }).unknown(false);
 
-module.exports = { create, update, params, list };
+const list = Joi.object({
+  role_id: listOf(id),
+  status: listOf(Joi.string().valid('active', 'inactive', 'locked')),
+  employee_id: id,
+  sort: Joi.string(),
+  page: Joi.number().integer().min(1).default(1),
+  pageSize,
+}).unknown(false);
+
+module.exports = { create, update, params, list, branches };

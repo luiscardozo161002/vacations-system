@@ -1,37 +1,41 @@
-'use strict';
-
-const repository = require('./repository');
+const CrudService = require('../../lib/crud/crud-service');
+const db = require('../../db');
 const { AppError } = require('../../lib/app-error');
+const { assertCanEdit } = require('../../lib/org-access');
+const repository = require('./repository');
 const { EDITABLE_FIELDS } = require('./fields');
 
-const pick = (data) => {
-  const result = {};
-  for (const field of EDITABLE_FIELDS) {
-    if (data[field] !== undefined) result[field] = data[field];
+const OPTIONAL_TEXT = ['logo', 'location', 'phone_number', 'rfc'];
+
+const blankToNull = (data) =>
+  Object.fromEntries(Object.entries(data).map(([field, value]) => [field, OPTIONAL_TEXT.includes(field) && value === '' ? null : value]));
+
+class CompanyService extends CrudService {
+  create(data) {
+    return super.create(blankToNull(data));
   }
-  return result;
-};
 
-const list = (filters) => repository.list(filters);
+  async assertNoActiveBranches(companyId) {
+    const row = await db('branches').where({ company_id: companyId, status: 'active' }).count('* as total').first();
+    if (Number(row.total) > 0) {
+      throw new AppError('COMPANY_HAS_BRANCHES', 'Primero da de baja las sedes activas de la empresa');
+    }
+  }
 
-const findById = async (companyId) => {
-  const company = await repository.findById(companyId);
-  if (!company) throw new AppError('COMPANY_NOT_FOUND', 'La empresa no existe');
-  return company;
-};
+  async update(id, data, scope) {
+    assertCanEdit(data, scope);
+    if (data.status === 'inactive') await this.assertNoActiveBranches(id);
+    return super.update(id, blankToNull(data), scope);
+  }
 
-const create = (data) => repository.create(pick(data));
+  async remove(id, scope) {
+    await this.assertNoActiveBranches(id);
+    return super.remove(id, scope);
+  }
+}
 
-const update = async (companyId, data) => {
-  const company = await repository.update(companyId, pick(data));
-  if (!company) throw new AppError('COMPANY_NOT_FOUND', 'La empresa no existe');
-  return company;
-};
-
-const remove = async (companyId) => {
-  const company = await repository.remove(companyId);
-  if (!company) throw new AppError('COMPANY_NOT_FOUND', 'La empresa no existe');
-  return company;
-};
-
-module.exports = { list, findById, create, update, remove };
+module.exports = new CompanyService({
+  repository,
+  editableFields: EDITABLE_FIELDS,
+  notFound: { code: 'COMPANY_NOT_FOUND', message: 'La empresa no existe' },
+});

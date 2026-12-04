@@ -7,16 +7,16 @@ meta {
 get {
   url: {{baseUrl}}/api/v1/departments?status=active&page=1&pageSize=20
   body: none
-  auth: none
+  auth: inherit
 }
 
 params:query {
   status: active
   page: 1
   pageSize: 20
-  ~company_id: 1
+  ~branch_id: 5
 }
 
 docs {
-  Lista departamentos paginada. Filtros opcionales: `company_id`, `status` (`active`/`inactive`).
+  Lista departamentos paginada. Cada departamento trae `manager_name`, `active_employees`, `branch_code` y `branch_name`. Filtros opcionales: `branch_id`, `status` (`active`/`inactive`).
 }

@@ -1,6 +1,8 @@
 'use strict';
 
 const Joi = require('joi');
+const { listOf, isoDate, pageSize } = require('../../lib/list-query');
+const employeeFilter = require('../../lib/employee-filter');
 
 const id = Joi.number().integer().positive();
 
@@ -11,6 +13,10 @@ const fields = {
   rule_id: id,
   total_days: Joi.number().integer().min(0),
   used_days: Joi.number().integer().min(0),
+  used_hours: Joi.number().min(0).precision(2),
+  period_start: isoDate,
+  period_end: isoDate,
+  status: Joi.string().valid('active', 'inactive'),
 };
 
 const create = Joi.object({
@@ -20,6 +26,10 @@ const create = Joi.object({
   rule_id: fields.rule_id.required(),
   total_days: fields.total_days.required(),
   used_days: fields.used_days.default(0),
+  used_hours: fields.used_hours.default(0),
+  period_start: fields.period_start.required(),
+  period_end: fields.period_end.required(),
+  status: fields.status.default('active'),
 }).unknown(false);
 
 const update = Joi.object({ ...fields }).min(1).unknown(false);
@@ -30,9 +40,12 @@ const params = Joi.object({
 
 const list = Joi.object({
   employee_id: id,
+  ...employeeFilter.schema,
   period_year: Joi.number().integer().min(2000).max(2100),
+  status: listOf(Joi.string().valid('active', 'inactive')),
+  sort: Joi.string(),
   page: Joi.number().integer().min(1).default(1),
-  pageSize: Joi.number().integer().min(1).max(100).default(20),
+  pageSize,
 }).unknown(false);
 
 module.exports = { create, update, params, list };

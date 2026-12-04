@@ -1,34 +1,28 @@
-'use strict';
-
+const CrudRepository = require('../../lib/crud/crud-repository');
 const VacationEntitlement = require('./model');
 const { COLUMNS } = require('./fields');
+const { whereEmployee } = require('../../lib/employee-filter');
+const { employeeOrder } = require('../../lib/employee-order');
 
-const list = async ({ employee_id, period_year, page = 1, pageSize = 20 }) => {
-  const query = VacationEntitlement.query().select(COLUMNS).orderBy(['employee_id', 'period_year']);
+class VacationEntitlementRepository extends CrudRepository {
+  constructor() {
+    super({ model: VacationEntitlement, columns: COLUMNS, primaryKey: 'entitlement_id' });
+  }
 
-  if (employee_id !== undefined) query.where('employee_id', employee_id);
-  if (period_year !== undefined) query.where('period_year', period_year);
+  defaultSortFor(scope) {
+    return [...employeeOrder('vacation_entitlements.employee_id', scope), { column: 'period_year', order: 'desc' }];
+  }
 
-  const { results, total } = await query.page(page - 1, pageSize);
+  restrictToScope(query, scope) {
+    return scope.restrictEmployees(query, 'employee_id');
+  }
 
-  return { data: results, pagination: { page, pageSize, total } };
-};
+  applyFilters(query, filters) {
+    if (filters.employee_id !== undefined) query.where('employee_id', filters.employee_id);
+    if (filters.period_year !== undefined) query.where('period_year', filters.period_year);
+    whereEmployee(query, 'employee_id', filters);
+    return super.applyFilters(query, filters);
+  }
+}
 
-const findById = (entitlementId) => VacationEntitlement.query().select(COLUMNS).findById(entitlementId);
-
-const create = (data) => VacationEntitlement.query().insert(data).returning(COLUMNS);
-
-const update = async (entitlementId, data) => {
-  const [entitlement] = await VacationEntitlement.query()
-    .where('entitlement_id', entitlementId)
-    .patch(data)
-    .returning(COLUMNS);
-  return entitlement || null;
-};
-
-const remove = async (entitlementId) => {
-  const entitlement = await VacationEntitlement.query().deleteById(entitlementId).returning(COLUMNS);
-  return entitlement || null;
-};
-
-module.exports = { list, findById, create, update, remove };
+module.exports = new VacationEntitlementRepository();

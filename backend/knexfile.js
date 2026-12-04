@@ -1,14 +1,18 @@
 const config = require('./src/config');
 
-module.exports = {
-  development: {
-    client: 'pg',
-    connection: config.db,
-    migrations: {
-      directory: './src/db/migrations',
-    },
-    seeds: {
-      directory: './src/db/seeds',
-    },
+const settings = {
+  client: 'pg',
+  connection: config.db,
+  migrations: {
+    directory: './src/db/migrations',
   },
+  seeds: {
+    directory: config.env === 'test' ? './test/seeds' : './src/db/seeds',
+  },
+};
+
+module.exports = {
+  development: settings,
+  test: settings,
+  production: settings,
 };

@@ -1,11 +1,16 @@
 const knex = require('knex');
+const { types } = require('pg');
 const { Model } = require('objection');
 const knexConfig = require('../../knexfile');
 
+const DATE_OID = 1082;
+const NUMERIC_OID = 1700;
+
+types.setTypeParser(DATE_OID, (value) => value);
+types.setTypeParser(NUMERIC_OID, parseFloat);
+
 const db = knex(knexConfig.development);
 
-// Objection necesita una sola instancia de knex "bindeada" globalmente;
-// todos los modelos (Employee, etc.) la toman de aca.
 Model.knex(db);
 
 module.exports = db;

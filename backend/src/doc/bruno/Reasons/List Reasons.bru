@@ -7,7 +7,7 @@ meta {
 get {
   url: {{baseUrl}}/api/v1/reasons?page=1&pageSize=20
   body: none
-  auth: none
+  auth: inherit
 }
 
 params:query {
@@ -15,4 +15,5 @@ params:query {
   pageSize: 20
   ~requires_approval: true
   ~affects_vacation_balance: true
+  ~status: active
 }
