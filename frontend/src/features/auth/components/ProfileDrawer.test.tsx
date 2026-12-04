@@ -38,6 +38,28 @@ describe('ProfileDrawer', () => {
     expect(save.disabled).toBe(true);
   });
 
+  it('pide la contraseña actual al cambiar el correo', () => {
+    renderDrawer();
+    fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
+
+    fireEvent.change(screen.getByLabelText('Correo electrónico'), { target: { value: 'otro@grupo-jo.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+    expect(screen.getByText('Escribe tu contraseña actual para cambiar el correo.')).toBeTruthy();
+  });
+
+  it('explica qué le falta a la nueva contraseña', () => {
+    renderDrawer();
+    fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
+
+    fireEvent.change(screen.getByLabelText('Contraseña actual'), { target: { value: 'Vacaciones2026!' } });
+    fireEvent.change(screen.getByLabelText('Nueva contraseña'), { target: { value: 'solo letras aqui' } });
+    fireEvent.change(screen.getByLabelText('Confirmar contraseña'), { target: { value: 'solo letras aqui' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+    expect(screen.getByText('La nueva contraseña debe incluir al menos una letra y un número.')).toBeTruthy();
+  });
+
   it('las contraseñas llevan el ojito para verlas', () => {
     renderDrawer();
     fireEvent.click(screen.getByRole('button', { name: 'Editar' }));

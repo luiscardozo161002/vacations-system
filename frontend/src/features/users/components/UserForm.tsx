@@ -3,6 +3,7 @@ import type { Role } from '@vacations/sdk';
 import { sdk } from '../../../services/sdk';
 import { config } from '../../../config';
 import { useFormSubmit } from '../../../hooks/use-form-submit';
+import { passwordHint, passwordProblem } from '../../../utils/password';
 import { ROLE_LABELS } from '../../../layouts/navigation';
 import { FormDrawer } from '../../../components/organisms/FormDrawer';
 import { SelectField, TextField } from '../../../components/molecules/FormField';
@@ -22,8 +23,9 @@ export function UserForm({ roles, onClose, onSaved }: UserFormProps) {
   const { submitting, error, setError, submit } = useFormSubmit();
 
   const handleSubmit = () => {
-    if (password.length < config.passwordMinLength) {
-      setError(`La contraseña inicial necesita al menos ${config.passwordMinLength} caracteres.`);
+    const problem = passwordProblem(password, 'La contraseña inicial');
+    if (problem) {
+      setError(problem);
       return;
     }
 
@@ -56,6 +58,8 @@ export function UserForm({ roles, onClose, onSaved }: UserFormProps) {
         value={password}
         onChange={setPassword}
         autoComplete="new-password"
+        maxLength={config.passwordMaxLength}
+        hint={passwordHint}
         required
       />
       <SelectField

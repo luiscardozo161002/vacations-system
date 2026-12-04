@@ -60,6 +60,7 @@ export interface CurrentUser {
 export interface UpdateMeInput {
   username?: string;
   email?: string;
+  currentPassword?: string;
 }
 
 export interface ChangePasswordInput {
