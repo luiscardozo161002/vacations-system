@@ -47,11 +47,13 @@ class EmployeeService extends CrudService {
 
   async create(data, scope) {
     await this.checkReferences(data, scope);
-    return db.transaction(async (trx) => {
+    const created = await db.transaction(async (trx) => {
       const employee = await this.repository.create(this.pick(data), trx);
       if (!data.email) return { ...employee, account: null };
       return { ...employee, ...(await access.grantAccess(employee.employee_id, data.email, trx)) };
     });
+    if (!created.account) return created;
+    return { ...created, email_sent: await access.sendEmail(created, created.employee_name) };
   }
 
   async update(id, data, scope) {
@@ -69,8 +71,9 @@ class EmployeeService extends CrudService {
   }
 
   async resendAccess(id, email, scope) {
-    await this.findById(id, scope);
-    return db.transaction((trx) => access.grantAccess(id, email, trx));
+    const employee = await this.findById(id, scope);
+    const granted = await db.transaction((trx) => access.grantAccess(id, email, trx));
+    return { ...granted, email_sent: await access.sendEmail(granted, employee.employee_name) };
   }
 
   async checkReferences(data, scope) {

@@ -33,8 +33,17 @@ export function AccessDialog({ access, onClose }: AccessDialogProps) {
       }
     >
       <p>
-        Entrega a <strong>{access.employee_name}</strong> estos datos. Deberá cambiar la contraseña al entrar; si no lo hace antes
-        del {formatDate(access.account.temporary_password_expires_at ?? '')}, vencerá y tendrás que reenviarle el acceso.
+        {access.email_sent ? (
+          <>
+            Enviamos estos datos al correo de <strong>{access.employee_name}</strong>.
+          </>
+        ) : (
+          <>
+            No pudimos enviar el correo; entrega a <strong>{access.employee_name}</strong> estos datos.
+          </>
+        )}{' '}
+        Deberá cambiar la contraseña al entrar; si no lo hace antes del {formatDate(access.account.temporary_password_expires_at ?? '')},
+        vencerá y tendrás que reenviarle el acceso.
       </p>
       <KeyValueGrid className="mt-3.5">
         <KeyValue label="Correo">{access.account.email}</KeyValue>

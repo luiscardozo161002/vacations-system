@@ -8,7 +8,7 @@ const opaqueTokens = require('../../lib/tokens');
 const config = require('../../config');
 const temporaryPassword = require('../../lib/temporary-password');
 const mailer = require('../../lib/mailer');
-const { resetEmail } = require('./reset-email');
+const { resetEmail } = require('../../lib/emails');
 
 const addSeconds = (seconds) => new Date(Date.now() + seconds * 1000).toISOString();
 const addMinutes = (minutes) => addSeconds(minutes * 60);
@@ -151,17 +151,8 @@ class AuthService {
     }
   }
 
-  async companyOf(user) {
-    if ((await this.repository.findRoleCode(user.role_id)) === config.roles.global) return null;
-
-    const companies = new Map((await this.branchesOf(user)).map((branch) => [branch.company_id, branch]));
-    if (companies.size !== 1) return null;
-    const [{ company_name, company_logo }] = companies.values();
-    return { name: company_name, logo: company_logo };
-  }
-
   async issueResetToken(user, context) {
-    const company = await this.companyOf(user);
+    const company = await this.repository.companyOf(user.user_id);
     return db.transaction(async (trx) => {
       const current = await this.repository.lockUser(user.user_id, trx);
       if (current?.email !== user.email || current.status === 'inactive') return;
@@ -227,18 +218,13 @@ class AuthService {
     await this.repository.revokeAllSessionsForUser(userId, trx);
   }
 
-  async branchesOf({ user_id: userId, employee_id: employeeId }) {
-    const assigned = await this.repository.findBranches(userId);
-    return assigned.length || !employeeId ? assigned : this.repository.findEmployeeBranch(employeeId);
-  }
-
   async getMe(userId) {
     const row = await this.repository.findProfile(userId);
     if (!row) throw new AppError('USER_NOT_FOUND', 'El usuario no existe');
 
     const [permissions, branches] = await Promise.all([
       this.repository.findPermissionCodes(row.role_id),
-      this.branchesOf(row),
+      this.repository.branchesOf(row),
     ]);
 
     return {

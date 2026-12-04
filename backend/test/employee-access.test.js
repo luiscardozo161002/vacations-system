@@ -4,6 +4,7 @@ const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const createServer = require('../src/server');
 const db = require('../src/db');
+const mailer = require('../src/lib/mailer');
 
 const PASSWORD = 'Vacaciones2026!';
 
@@ -156,5 +157,58 @@ describe('POST /employees/{id}/access', () => {
     const employee = (await login('j.perez@jo.com.mx', PASSWORD)).result.accessToken;
     const res = await call('POST', '/api/v1/employees/4/access', { email: 'a.torres@jo.com.mx' }, employee);
     assert.equal(res.statusCode, 403);
+  });
+});
+
+describe('Correo con el acceso del empleado', () => {
+  const capture = (t) => t.mock.method(mailer, 'send', () => {});
+  const mailsOf = (send) => send.mock.calls.map((call) => call.arguments[0]);
+
+  it('manda al empleado sus datos, la contraseña temporal y el nombre de su empresa', async (t) => {
+    const send = capture(t);
+
+    const res = await newEmployee('9020', { email: 'e.correo@jo.com.mx' });
+
+    assert.equal(res.statusCode, 201);
+    assert.equal(res.result.email_sent, true);
+    const [mail] = mailsOf(send);
+    assert.equal(mail.to, 'e.correo@jo.com.mx');
+    assert.ok(mail.text.includes(res.result.temporary_password));
+    assert.ok(mail.html.includes(res.result.temporary_password));
+    assert.ok(mail.html.includes('JUÁREZ DE ORIENTE S.A. DE C.V.'));
+  });
+
+  it('conserva el acceso y avisa que no se envió si el correo falla', async (t) => {
+    t.mock.method(console, 'error', () => {});
+    t.mock.method(mailer, 'send', async () => {
+      throw new Error('Fallo de envío');
+    });
+
+    const res = await newEmployee('9021', { email: 'e.fallo@jo.com.mx' });
+
+    assert.equal(res.statusCode, 201);
+    assert.equal(res.result.email_sent, false);
+    assert.equal((await login('e.fallo@jo.com.mx', res.result.temporary_password)).statusCode, 200);
+  });
+
+  it('al reenviar el acceso manda otro correo con la contraseña nueva', async (t) => {
+    const created = await newEmployee('9022', { email: 'e.reenvio@jo.com.mx' });
+    const send = capture(t);
+
+    const renewed = await call('POST', `/api/v1/employees/${created.result.employee_id}/access`);
+
+    assert.equal(renewed.statusCode, 200);
+    assert.equal(renewed.result.email_sent, true);
+    assert.ok(mailsOf(send)[0].text.includes(renewed.result.temporary_password));
+  });
+
+  it('no manda nada si el empleado se da de alta sin correo', async (t) => {
+    const send = capture(t);
+
+    const res = await newEmployee('9023');
+
+    assert.equal(res.statusCode, 201);
+    assert.equal(res.result.email_sent, undefined);
+    assert.equal(send.mock.callCount(), 0);
   });
 });
