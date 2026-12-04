@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { SdkHttpError } from '@vacations/sdk';
 import { sdk } from '../services/sdk';
+import { config } from '../config';
 import { getErrorMessage } from '../utils/get-error-message';
 import { TextField } from '../components/molecules/FormField';
 import { useAuth } from '../contexts/auth-context';
@@ -14,7 +15,7 @@ type View = 'login' | 'request';
 
 const LOGIN_ERRORS: Record<string, string> = {
   INVALID_CREDENTIALS: 'Correo o contraseña incorrectos.',
-  ACCOUNT_LOCKED: 'Tu cuenta está bloqueada por demasiados intentos fallidos. Intenta de nuevo en 15 minutos.',
+  ACCOUNT_LOCKED: `Tu cuenta está bloqueada por demasiados intentos fallidos. Intenta de nuevo en ${config.lockoutMinutes} minutos.`,
   ACCOUNT_INACTIVE: 'Tu usuario está inactivo. Pide a Recursos Humanos que lo reactive.',
   TEMPORARY_PASSWORD_EXPIRED: 'Tu contraseña temporal venció. Pide a Recursos Humanos que te reenvíe el acceso.',
 };

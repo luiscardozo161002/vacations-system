@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useLocation } from 'react-router';
 import type { CurrentUser } from '@vacations/sdk';
 import { LogoutConfirm } from '../features/auth/components/LogoutConfirm';
+import { config } from '../config';
 import { cn } from '../utils/cn';
 import { initial } from '../utils/format';
 import { Avatar } from '../components/atoms/Avatar';
@@ -43,7 +44,7 @@ export function Sidebar({ collapsed, mobileOpen, displayName, roleLabel, onNavig
     >
       <div className="flex h-[var(--topbar-h)] shrink-0 items-center gap-2 border-b border-divider px-4 collapsed:justify-center">
         <BrandMark logo={companyLogoOf(user)} logoAlt={user?.branches[0]?.company_name} />
-        <span className="flex-1 truncate text-sm font-semibold collapsed:hidden">Sistema de Vacaciones</span>
+        <span className="flex-1 truncate text-sm font-semibold collapsed:hidden">{config.appName}</span>
       </div>
 
       <nav className="flex-1 overflow-x-hidden overflow-y-auto px-2.5 py-3">

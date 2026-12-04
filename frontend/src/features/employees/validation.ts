@@ -1,6 +1,8 @@
+import { config } from '../../config';
+
 export const NAME_MIN = 3;
 export const NAME_MAX = 150;
-export const NUMBER_LENGTH = 4;
+export const NUMBER_LENGTH = config.employee.numberLength;
 export const EMAIL_MAX = 120;
 
 const NAME_CHARACTERS = /[^\p{L}\s.'-]/gu;
@@ -9,8 +11,8 @@ const NUMBER_PATTERN = new RegExp(`^\\d{${NUMBER_LENGTH}}$`);
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-export const MIN_AGE = 15;
-export const MAX_AGE = 100;
+export const MIN_AGE = config.employee.minAge;
+export const MAX_AGE = config.employee.maxAge;
 
 export const yearsAgo = (today: string, years: number): string => `${Number(today.slice(0, 4)) - years}${today.slice(4)}`;
 

@@ -4,13 +4,14 @@ import { useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { MyNotifications, Notice } from '@vacations/sdk';
 import { sdk } from '../services/sdk';
+import { config } from '../config';
 import { Icon } from '../components/atoms/Icon';
 import { formatDaysHours } from '../utils/format';
 import { queryClient } from '../services/query-client';
 import { IconButton } from '../components/atoms/IconButton';
 import { DropdownEmpty, DropdownItem, DropdownTitle } from '../components/molecules/DropdownPanel';
 
-const REFRESH_MS = 5 * 60 * 1000;
+const REFRESH_MS = config.notificationsRefreshMs;
 const QUERY_KEY = ['notifications'];
 
 const EMPTY: MyNotifications = { data: [], unread: 0, pending: { total: 0, data: [] } };

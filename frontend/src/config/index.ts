@@ -14,6 +14,20 @@ export const config = {
   toastMs: positive(env.VITE_TOAST_MS, 3200),
   staleTimeMs: positive(env.VITE_STALE_TIME_MS, 30000),
   lftReformYear: positive(env.VITE_LFT_REFORM_YEAR, 2023),
+  appName: env.VITE_APP_NAME || 'Sistema de Vacaciones',
+  resetPasswordPath: env.VITE_RESET_PASSWORD_PATH || '/restablecer-contrasena',
+  lockoutMinutes: positive(env.VITE_LOCKOUT_MINUTES, 15),
+  notificationsRefreshMs: positive(env.VITE_NOTIFICATIONS_REFRESH_MS, 5 * 60 * 1000),
+  settingsSaveDelayMs: positive(env.VITE_SETTINGS_SAVE_DELAY_MS, 600),
+  globalSearch: {
+    limit: positive(env.VITE_GLOBAL_SEARCH_LIMIT, 6),
+    delayMs: positive(env.VITE_GLOBAL_SEARCH_DELAY_MS, 250),
+  },
+  employee: {
+    numberLength: positive(env.VITE_EMPLOYEE_NUMBER_LENGTH, 4),
+    minAge: positive(env.VITE_EMPLOYEE_MIN_AGE, 15),
+    maxAge: positive(env.VITE_EMPLOYEE_MAX_AGE, 100),
+  },
   roles: {
     global: env.VITE_ROLE_GLOBAL || 'SUPERUSER',
     scoped: env.VITE_ROLE_SCOPED || 'USER',
