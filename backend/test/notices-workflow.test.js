@@ -1,6 +1,6 @@
 require('./env');
 
-const { describe, it, before, after } = require('node:test');
+const { describe, it, before, beforeEach, after } = require('node:test');
 const assert = require('node:assert/strict');
 const createServer = require('../src/server');
 const db = require('../src/db');
@@ -27,6 +27,8 @@ before(async () => {
   tokens.USER = await login('r.jimenez@jo.com.mx');
   tokens.EMPLOYEE = await login('j.perez@jo.com.mx');
 });
+
+beforeEach(() => db('notices').where('employee_id', OWN_EMPLOYEE).del());
 
 after(async () => {
   await server.stop();

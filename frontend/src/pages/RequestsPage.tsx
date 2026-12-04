@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 import type { Notice, NoticeStatus } from '@vacations/sdk';
 import { sdk } from '../services/sdk';
 import { config } from '../config';
@@ -41,10 +42,16 @@ export function RequestsPage() {
   const canCreate = can('requests:create') && Boolean(user?.employee);
 
   const { filters, page, setFilter, setPage, clear, active } = usePageFilters(FILTERS);
-  const form = useRecordForm();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const form = useRecordForm(canCreate && Boolean(location.state?.create));
   const [selected, setSelected] = useState<Notice | null>(null);
 
   const { reasons } = useReasons();
+
+  useEffect(() => {
+    if (location.state?.create) navigate(location.pathname + location.search, { replace: true, state: null });
+  }, [location, navigate]);
 
   const params = useMemo(
     () => ({
@@ -131,7 +138,7 @@ export function RequestsPage() {
         emptyMessage={error ?? 'No hay solicitudes con estos filtros.'}
       />
 
-      {form.isOpen && user?.employee && (
+      {form.isOpen && user?.employee && reasons.length > 0 && (
         <AbsenceForm
           title="Nueva solicitud de aviso de ausencia"
           submitLabel="Enviar solicitud"

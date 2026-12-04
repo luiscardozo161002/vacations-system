@@ -1,25 +1,25 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { CurrentUser } from '@vacations/sdk';
 import { sdk, sessionEvents } from '../services/sdk';
-import { rememberSession } from '../services/session-storage';
 import { queryClient } from '../services/query-client';
 import { startSettingsSync } from '../services/settings-sync';
 import { AuthContext, type AuthStatus } from './auth-context';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<CurrentUser | null>(null);
-  const [status, setStatus] = useState<AuthStatus>(() => (sdk.auth.isAuthenticated() ? 'loading' : 'anonymous'));
+  const [status, setStatus] = useState<AuthStatus>('loading');
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!sdk.auth.isAuthenticated()) return;
-    sdk.auth
-      .me()
-      .then((me) => {
-        setUser(me);
-        setStatus('authenticated');
-      })
-      .catch(() => setStatus('anonymous'));
+    let cancelled = false;
+    sdk.auth.restore().then((me) => {
+      if (cancelled) return;
+      setUser(me);
+      setStatus(me ? 'authenticated' : 'anonymous');
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -39,9 +39,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = async (email: string, password: string, remember: boolean) => {
-    rememberSession(remember);
     queryClient.clear();
-    await sdk.auth.login({ email, password });
+    await sdk.auth.login({ email, password, remember });
     setUser(await sdk.auth.me());
     setNotice(null);
     setStatus('authenticated');

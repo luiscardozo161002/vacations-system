@@ -18,6 +18,7 @@ const schema = Joi.object({
   ACCESS_TOKEN_TTL_MINUTES: GenericValidation.positive(15),
   REFRESH_TOKEN_TTL_DAYS: GenericValidation.positive(7),
   PASSWORD_RESET_TTL_HOURS: GenericValidation.positive(1),
+  COOKIE_SAME_SITE: Joi.string().valid('Lax', 'Strict', 'None').default('Lax'),
   MAIL_DRIVER: Joi.string().valid('log', 'resend').default('log'),
   MAIL_FROM: GenericValidation.text('Sistema de Vacaciones <onboarding@resend.dev>'),
   MAIL_TIMEOUT_MS: GenericValidation.positive(10000),
@@ -42,12 +43,20 @@ const schema = Joi.object({
   LOCKOUT_MINUTES: GenericValidation.positive(15),
   MAX_FAILED_LOGINS_PER_IP: GenericValidation.positive(20),
   FAILED_LOGINS_WINDOW_MINUTES: GenericValidation.positive(15),
+  MAX_RESET_REQUESTS_PER_EMAIL: GenericValidation.positive(3),
+  MAX_RESET_REQUESTS_PER_IP: GenericValidation.positive(10),
+  RESET_REQUESTS_WINDOW_MINUTES: GenericValidation.positive(60),
+  API_DOCS_ENABLED: Joi.boolean().when('NODE_ENV', {
+    is: 'production',
+    then: Joi.boolean().default(false),
+    otherwise: Joi.boolean().default(true),
+  }),
 
   CORS_ORIGINS: GenericValidation.list(['http://localhost:5173']),
   TRUSTED_PROXIES: GenericValidation.ipList(),
   IPV4_MAPPED: GenericValidation.text('::ffff:'),
 
-  SECRET_FIELDS: GenericValidation.list(['password', 'currentPassword', 'newPassword']),
+  SECRET_FIELDS: GenericValidation.list(['password', 'currentPassword', 'newPassword', 'token', 'refreshToken', 'temporaryPassword']),
   MAX_USER_AGENT_LENGTH: GenericValidation.positive(255),
   MAX_REQUEST_ID_LENGTH: GenericValidation.positive(64),
   EPSILON: GenericValidation.decimal(0.000001),
@@ -79,7 +88,7 @@ const schema = Joi.object({
   PAGE_SIZE_ROLE_PERMISSIONS: GenericValidation.positive(50),
   PAGE_SIZE_ROLE_PERMISSIONS_MAX: GenericValidation.positive(200),
   PASSWORD_MIN_LENGTH: GenericValidation.positive(8),
-  PASSWORD_MAX_LENGTH: GenericValidation.positive(100),
+  PASSWORD_MAX_LENGTH: GenericValidation.positive(72),
   CALENDAR_MAX_RANGE_DAYS: GenericValidation.positive(62),
   DASHBOARD_UPCOMING_DAYS: GenericValidation.positive(30),
   DASHBOARD_MONTHS_BACK: GenericValidation.positive(6),
@@ -89,9 +98,10 @@ const schema = Joi.object({
   NOTIFICATIONS_PENDING_LIMIT: GenericValidation.positive(10),
 
   TIME_ZONE: GenericValidation.timeZone('America/Mexico_City'),
-  PDF_DEFAULT_PHONE: GenericValidation.text('TEL. 01-773-78-50497 / 504-98 / 500-09      FAX 506-22'),
+  PDF_DEFAULT_PHONE: GenericValidation.text(''),
   PDF_MANAGER_NAME: GenericValidation.text('RECURSOS HUMANOS'),
   PDF_LOGO_TIMEOUT_MS: GenericValidation.positive(3000),
+  PDF_LOGO_MAX_BYTES: GenericValidation.positive(1048576),
 
   CSV_INCLUDE_BOM: GenericValidation.flag(true),
   INVALID_JSON_MESSAGE: GenericValidation.text('Invalid request payload JSON format'),
@@ -101,6 +111,24 @@ const { error, value: vars } = schema.validate(process.env, { abortEarly: false,
 
 if (error) {
   throw new Error(`Invalid environment variables: ${error.message}`);
+}
+
+const PLACEHOLDER_SECRET = /change[-_]?me|dev[-_]?secret|placeholder|example/i;
+const HTTPS_ORIGIN = /^https:\/\/[^/*\s]+$/i;
+
+const productionProblems = (values, env) =>
+  [
+    !env.DB_PASSWORD && 'DB_PASSWORD is required',
+    PLACEHOLDER_SECRET.test(values.JWT_SECRET) && 'JWT_SECRET looks like a placeholder; use a random value',
+    !env.FRONTEND_URL?.startsWith('https://') && 'FRONTEND_URL must be the public https address of the web app',
+    !(env.CORS_ORIGINS && values.CORS_ORIGINS.every((origin) => HTTPS_ORIGIN.test(origin))) &&
+      'CORS_ORIGINS must list the https origins of the web app, without wildcards',
+    values.MAIL_DRIVER !== 'resend' && 'MAIL_DRIVER must be resend, otherwise no email is delivered',
+  ].filter(Boolean);
+
+if (vars.NODE_ENV === 'production') {
+  const problems = productionProblems(vars, process.env);
+  if (problems.length > 0) throw new Error(`Invalid production configuration: ${problems.join('; ')}`);
 }
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -128,10 +156,16 @@ module.exports = {
     lockMinutes: vars.LOCKOUT_MINUTES,
     maxFailedLoginsPerIp: vars.MAX_FAILED_LOGINS_PER_IP,
     failedLoginsWindowMinutes: vars.FAILED_LOGINS_WINDOW_MINUTES,
+    resetRequests: {
+      perEmail: vars.MAX_RESET_REQUESTS_PER_EMAIL,
+      perIp: vars.MAX_RESET_REQUESTS_PER_IP,
+      windowMinutes: vars.RESET_REQUESTS_WINDOW_MINUTES,
+    },
   },
   proxy: { trusted: vars.TRUSTED_PROXIES, ipv4Mapped: vars.IPV4_MAPPED },
   cors: { origins: vars.CORS_ORIGINS },
-  app: { name: vars.APP_NAME, docsTitle: vars.API_DOCS_TITLE },
+  cookies: { sameSite: vars.COOKIE_SAME_SITE, secure: vars.NODE_ENV === 'production' },
+  app: { name: vars.APP_NAME, docsTitle: vars.API_DOCS_TITLE, docsEnabled: vars.API_DOCS_ENABLED },
   log: { level: vars.LOG_LEVEL ?? LOG_LEVELS[vars.NODE_ENV] ?? 'debug' },
   mail: {
     driver: vars.MAIL_DRIVER,
@@ -212,6 +246,7 @@ module.exports = {
     defaultPhone: vars.PDF_DEFAULT_PHONE,
     managerName: vars.PDF_MANAGER_NAME,
     logoTimeoutMs: vars.PDF_LOGO_TIMEOUT_MS,
+    logoMaxBytes: vars.PDF_LOGO_MAX_BYTES,
   },
   csv: { bom: vars.CSV_INCLUDE_BOM ? '﻿' : '' },
   errors: { invalidJsonMessage: vars.INVALID_JSON_MESSAGE },

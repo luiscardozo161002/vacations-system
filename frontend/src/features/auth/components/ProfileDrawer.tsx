@@ -4,6 +4,7 @@ import { sdk } from '../../../services/sdk';
 import { config } from '../../../config';
 import { useFormSubmit } from '../../../hooks/use-form-submit';
 import { initial } from '../../../utils/format';
+import { passwordHint, passwordProblem } from '../../../utils/password';
 import { FormDrawer } from '../../../components/organisms/FormDrawer';
 import { TextField } from '../../../components/molecules/FormField';
 import { useToast } from '../../../hooks/use-toast';
@@ -29,8 +30,9 @@ export function ProfileDrawer({ user, roleLabel, onClose }: ProfileDrawerProps) 
   const { submitting, error, setError, submit } = useFormSubmit();
 
   const displayName = user.employee?.employee_name ?? user.username;
-  const changingPassword = Boolean(currentPassword || newPassword || confirmPassword);
-  const changed = username.trim() !== user.username || email.trim() !== user.email || changingPassword;
+  const changingPassword = Boolean(newPassword || confirmPassword);
+  const changingEmail = email.trim() !== user.email;
+  const changed = username.trim() !== user.username || changingEmail || changingPassword;
 
   useEffect(() => {
     if (editing) document.getElementById('pf-name')?.focus();
@@ -38,11 +40,12 @@ export function ProfileDrawer({ user, roleLabel, onClose }: ProfileDrawerProps) 
 
   const findProblem = (): string | null => {
     if (!username.trim() || !email.trim()) return 'Nombre y correo son obligatorios.';
-    if (!changingPassword) return null;
-    if (!currentPassword) return 'Escribe tu contraseña actual para cambiarla.';
-    if (newPassword.length < config.passwordMinLength) {
-      return `La nueva contraseña debe tener al menos ${config.passwordMinLength} caracteres.`;
+    if ((changingPassword || changingEmail) && !currentPassword) {
+      return `Escribe tu contraseña actual para cambiar ${changingPassword ? 'la contraseña' : 'el correo'}.`;
     }
+    if (!changingPassword) return null;
+    const problem = passwordProblem(newPassword, 'La nueva contraseña');
+    if (problem) return problem;
     if (newPassword !== confirmPassword) return 'Las contraseñas no coinciden.';
     return null;
   };
@@ -55,15 +58,15 @@ export function ProfileDrawer({ user, roleLabel, onClose }: ProfileDrawerProps) 
 
   const handleSubmit = () => {
     submit(async () => {
-      if (changingPassword) {
-        await sdk.auth.changePassword({ currentPassword, newPassword });
-      }
       const changes = {
         ...(username.trim() !== user.username ? { username: username.trim() } : {}),
-        ...(email.trim() !== user.email ? { email: email.trim() } : {}),
+        ...(changingEmail ? { email: email.trim(), currentPassword } : {}),
       };
       if (Object.keys(changes).length > 0) {
         updateUser(await sdk.auth.updateMe(changes));
+      }
+      if (changingPassword) {
+        await sdk.auth.changePassword({ currentPassword, newPassword });
       }
       showToast('Perfil actualizado.');
       onClose();
@@ -103,7 +106,9 @@ export function ProfileDrawer({ user, roleLabel, onClose }: ProfileDrawerProps) 
       {editing && (
         <>
           <Divider />
-          <p className="mb-2.5 text-[12.5px] text-muted">Deja la contraseña en blanco si no quieres cambiarla.</p>
+          <p className="mb-2.5 text-[12.5px] text-muted">
+            Para cambiar tu correo o tu contraseña escribe tu contraseña actual. Deja la nueva en blanco si no quieres cambiarla.
+          </p>
           <TextField
             id="pf-current-password"
             label="Contraseña actual"
@@ -119,6 +124,8 @@ export function ProfileDrawer({ user, roleLabel, onClose }: ProfileDrawerProps) 
             type="password"
             placeholder="••••••••"
             autoComplete="new-password"
+            maxLength={config.passwordMaxLength}
+            hint={passwordHint}
             value={newPassword}
             onChange={setNewPassword}
           />

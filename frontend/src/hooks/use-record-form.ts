@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { useToast } from '../hooks/use-toast';
 import { refreshData } from '../services/query-client';
 
-export function useRecordForm<T = null>() {
+export function useRecordForm<T = null>(initiallyOpen = false) {
   const showToast = useToast();
-  const [form, setForm] = useState<{ record: T | null } | null>(null);
+  const [form, setForm] = useState<{ record: T | null } | null>(initiallyOpen ? { record: null } : null);
 
   const close = () => setForm(null);
 

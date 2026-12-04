@@ -31,6 +31,8 @@ script:post-response {
 docs {
   Recibe `email` o `username` (uno de los dos, no ambos) y `password`. Devuelve `accessToken` (JWT, dura 15 min), `refreshToken` (opaco, dura 7 dias, se guarda hasheado en `user_sessions`) y los datos basicos del usuario. Guarda ambos tokens en las variables `accessToken` y `refreshToken` de la coleccion.
 
+  Los tokens vienen en el cuerpo porque Bruno no es un navegador. Una petición con cabecera `Origin` (el navegador) los recibe solo en cookies `httpOnly` y el cuerpo no los incluye. `remember: true` hace persistente la sesión.
+
   Usuarios de prueba del seed: ver la tabla del README (todos con `Vacaciones2026!`).
 
   Errores: `401 INVALID_CREDENTIALS`; `423 ACCOUNT_LOCKED` tras 5 intentos fallidos seguidos (se desbloquea solo a los 15 minutos, o al hacer un reset de password); `403 ACCOUNT_INACTIVE` si `status` no es `active`.

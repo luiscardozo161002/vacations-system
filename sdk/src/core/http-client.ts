@@ -1,5 +1,4 @@
 import { SdkHttpError } from './api-error';
-import { AuthTokens, TokenStorage, memoryStorage } from './token-storage';
 
 const DEFAULT_API_PREFIX = '/api/v1';
 const REFRESH_PATH = '/auth/refresh';
@@ -12,7 +11,6 @@ export type QueryValue = QueryScalar | QueryScalar[] | undefined | null;
 export interface SdkClientOptions {
   baseUrl: string;
   apiPrefix?: string;
-  storage?: TokenStorage;
   onSessionExpired?: () => void;
 }
 
@@ -53,13 +51,22 @@ const parseResponse = async <T>(response: Response): Promise<T> => {
 };
 
 export class HttpClient {
-  readonly storage: TokenStorage;
   private readonly apiUrl: string;
-  private refreshing?: { refreshToken: string; promise: Promise<boolean> };
+  private signedIn = false;
+  private epoch = 0;
+  private refreshing?: { epoch: number; promise: Promise<boolean> };
 
   constructor(private readonly options: SdkClientOptions) {
-    this.storage = options.storage ?? memoryStorage();
     this.apiUrl = `${options.baseUrl}${options.apiPrefix ?? DEFAULT_API_PREFIX}`;
+  }
+
+  isSignedIn(): boolean {
+    return this.signedIn;
+  }
+
+  markSignedIn(value: boolean): void {
+    this.signedIn = value;
+    this.epoch += 1;
   }
 
   async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
@@ -73,16 +80,13 @@ export class HttpClient {
   }
 
   refreshSession(): Promise<boolean> {
-    const refreshToken = this.storage.get()?.refreshToken;
-    if (!refreshToken) return Promise.resolve(false);
-    if (this.refreshing?.refreshToken === refreshToken) {
-      return this.refreshing.promise;
-    }
+    if (this.refreshing?.epoch === this.epoch) return this.refreshing.promise;
 
-    const promise = this.renewTokens(refreshToken).finally(() => {
+    const epoch = this.epoch;
+    const promise = this.renew(epoch).finally(() => {
       if (this.refreshing?.promise === promise) this.refreshing = undefined;
     });
-    this.refreshing = { refreshToken, promise };
+    this.refreshing = { epoch, promise };
     return promise;
   }
 
@@ -95,34 +99,28 @@ export class HttpClient {
   }
 
   private send(path: string, options: RequestOptions): Promise<Response> {
-    const token = options.auth === false ? undefined : this.storage.get()?.accessToken;
     const headers: Record<string, string> = {};
     if (options.body !== undefined) headers['Content-Type'] = 'application/json';
-    if (token) headers.Authorization = `Bearer ${token}`;
 
     return fetch(`${this.apiUrl}${path}${buildQueryString(options.query)}`, {
       method: options.method ?? 'GET',
       headers,
+      credentials: 'include',
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
       signal: options.signal,
     });
   }
 
-  private async renewTokens(refreshToken: string): Promise<boolean> {
+  private async renew(epoch: number): Promise<boolean> {
     try {
-      const tokens = await this.request<AuthTokens>(REFRESH_PATH, {
-        method: 'POST',
-        body: { refreshToken },
-        auth: false,
-      });
-      if (this.storage.get()?.refreshToken !== refreshToken) return false;
-      this.storage.set({ accessToken: tokens.accessToken, refreshToken: tokens.refreshToken });
-      return true;
+      await this.request<unknown>(REFRESH_PATH, { method: 'POST', auth: false });
+      return epoch === this.epoch;
     } catch (err) {
-      if (this.storage.get()?.refreshToken !== refreshToken) return false;
+      if (epoch !== this.epoch) return false;
       if (err instanceof SdkHttpError && (err.status === UNAUTHORIZED || err.status === FORBIDDEN)) {
-        this.storage.set(null);
-        this.options.onSessionExpired?.();
+        const hadSession = this.signedIn;
+        this.signedIn = false;
+        if (hadSession) this.options.onSessionExpired?.();
         return false;
       }
       throw err;

@@ -1,8 +1,15 @@
 const config = require('../config');
 
+const FORMULA_START = /^[=+\-@\t\r]/;
+
 class CsvWriter {
+  cell(value) {
+    const text = String(value ?? '');
+    return typeof value === 'string' && FORMULA_START.test(text) ? `'${text}` : text;
+  }
+
   quote(value) {
-    return `"${String(value ?? '').replace(/"/g, '""')}"`;
+    return `"${this.cell(value).replace(/"/g, '""')}"`;
   }
 
   write(rows) {

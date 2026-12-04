@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { SdkHttpError } from '@vacations/sdk';
 import App from './App';
@@ -9,7 +9,7 @@ import { employeeUser, hrUser } from './test/users';
 
 const { auth, sessionEvents } = vi.hoisted(() => ({
   auth: {
-    isAuthenticated: vi.fn(),
+    restore: vi.fn(),
     login: vi.fn(),
     me: vi.fn(),
     logout: vi.fn(),
@@ -24,15 +24,17 @@ vi.mock('./services/sdk', async () => {
   return { sdk: sdkMock({ auth }), sessionEvents };
 });
 
-const renderApp = (path = '/') => {
+const renderApp = async (path = '/') => {
   window.history.pushState({}, '', path);
-  return render(
+  const view = render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <App />
       </AuthProvider>
     </QueryClientProvider>,
   );
+  await act(async () => undefined);
+  return view;
 };
 
 const menu = () => [...document.querySelectorAll('aside nav button')].map((item) => item.textContent?.trim());
@@ -46,19 +48,19 @@ const signIn = () => {
 describe('Inicio de sesión', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    auth.isAuthenticated.mockReturnValue(false);
+    auth.restore.mockResolvedValue(null);
     auth.logout.mockResolvedValue(undefined);
   });
 
   it('entra con correo y contraseña y muestra el menú del Empleado', async () => {
     auth.login.mockResolvedValue({});
     auth.me.mockResolvedValue(employeeUser);
-    renderApp();
+    await renderApp();
 
     signIn();
 
     await waitFor(() => expect(menu()).toEqual(['Dashboard', 'Solicitudes', 'Calendario', 'Días', 'Avisos', 'Configuración']));
-    expect(auth.login).toHaveBeenCalledWith({ email: 'j.perez@jo.com.mx', password: 'Secreta2026' });
+    expect(auth.login).toHaveBeenCalledWith({ email: 'j.perez@jo.com.mx', password: 'Secreta2026', remember: true });
   });
 
   it('explica en español por qué no pudo entrar', async () => {
@@ -66,7 +68,7 @@ describe('Inicio de sesión', () => {
       new SdkHttpError(401, { error: { code: 'INVALID_CREDENTIALS', message: 'Usuario o contraseña incorrectos' } }),
     );
     auth.login.mockRejectedValueOnce(new SdkHttpError(423, { error: { code: 'ACCOUNT_LOCKED', message: 'Bloqueada' } }));
-    renderApp();
+    await renderApp();
 
     signIn();
     expect(await screen.findByText('Correo o contraseña incorrectos.')).toBeTruthy();
@@ -80,12 +82,11 @@ describe('Inicio de sesión', () => {
 describe('Sesión expirada', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    auth.isAuthenticated.mockReturnValue(true);
   });
 
   it('regresa al login con el aviso y vacía la caché', async () => {
-    auth.me.mockResolvedValue(hrUser);
-    renderApp('/dashboard');
+    auth.restore.mockResolvedValue(hrUser);
+    await renderApp('/dashboard');
     await waitFor(() => expect(menu()).toContain('Dashboard'));
     queryClient.setQueryData(['employees', 'active'], []);
 
@@ -100,12 +101,11 @@ describe('Sesión expirada', () => {
 describe('Menú según el rol', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    auth.isAuthenticated.mockReturnValue(true);
   });
 
   it('RH ve la gestión y la organización, pero no la administración', async () => {
-    auth.me.mockResolvedValue(hrUser);
-    renderApp('/dashboard');
+    auth.restore.mockResolvedValue(hrUser);
+    await renderApp('/dashboard');
 
     await waitFor(() =>
       expect(menu()).toEqual([
@@ -125,8 +125,8 @@ describe('Menú según el rol', () => {
   });
 
   it('una URL sin permiso lleva al primer módulo permitido', async () => {
-    auth.me.mockResolvedValue(employeeUser);
-    renderApp('/usuarios');
+    auth.restore.mockResolvedValue(employeeUser);
+    await renderApp('/usuarios');
 
     await waitFor(() => expect(window.location.pathname).toBe('/dashboard'));
     expect(menu()).not.toContain('Usuarios');
@@ -136,12 +136,12 @@ describe('Menú según el rol', () => {
 describe('Recuperación de contraseña', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    auth.isAuthenticated.mockReturnValue(false);
+    auth.restore.mockResolvedValue(null);
   });
 
   it('pide el enlace por correo y regresa al inicio de sesión con el aviso', async () => {
     auth.requestPasswordReset.mockResolvedValue({ message: 'Si el correo está registrado, te enviamos un enlace para restablecer tu contraseña' });
-    renderApp();
+    await renderApp();
 
     fireEvent.click(screen.getByRole('button', { name: '¿Olvidaste tu contraseña?' }));
     fireEvent.change(screen.getByLabelText('Correo electrónico'), { target: { value: 'j.perez@jo.com.mx' } });
@@ -154,7 +154,7 @@ describe('Recuperación de contraseña', () => {
 
   it('abre el formulario desde el enlace del correo y guarda la nueva contraseña con su token', async () => {
     auth.confirmPasswordReset.mockResolvedValue({ message: 'Contraseña actualizada' });
-    renderApp('/restablecer-contrasena?token=abc123');
+    await renderApp('/restablecer-contrasena?token=abc123');
 
     fireEvent.change(screen.getByLabelText('Nueva contraseña'), { target: { value: 'ClaveNueva2026' } });
     fireEvent.change(screen.getByLabelText('Confirmar contraseña'), { target: { value: 'ClaveNueva2026' } });
@@ -165,7 +165,7 @@ describe('Recuperación de contraseña', () => {
   });
 
   it('no envía nada si las contraseñas no coinciden', async () => {
-    renderApp('/restablecer-contrasena?token=abc123');
+    await renderApp('/restablecer-contrasena?token=abc123');
 
     fireEvent.change(screen.getByLabelText('Nueva contraseña'), { target: { value: 'ClaveNueva2026' } });
     fireEvent.change(screen.getByLabelText('Confirmar contraseña'), { target: { value: 'OtraClave2026' } });
@@ -179,7 +179,7 @@ describe('Recuperación de contraseña', () => {
     auth.confirmPasswordReset.mockRejectedValue(
       new SdkHttpError(401, { error: { code: 'INVALID_RESET_TOKEN', message: 'El enlace de restablecimiento no es válido o expiró' } }),
     );
-    renderApp('/restablecer-contrasena?token=viejo');
+    await renderApp('/restablecer-contrasena?token=viejo');
 
     fireEvent.change(screen.getByLabelText('Nueva contraseña'), { target: { value: 'ClaveNueva2026' } });
     fireEvent.change(screen.getByLabelText('Confirmar contraseña'), { target: { value: 'ClaveNueva2026' } });
@@ -188,8 +188,8 @@ describe('Recuperación de contraseña', () => {
     expect(await screen.findByText('El enlace de restablecimiento no es válido o expiró')).toBeTruthy();
   });
 
-  it('avisa cuando el enlace llega sin token', () => {
-    renderApp('/restablecer-contrasena');
+  it('avisa cuando el enlace llega sin token', async () => {
+    await renderApp('/restablecer-contrasena');
 
     expect(screen.getByText('Enlace no válido')).toBeTruthy();
   });

@@ -4,7 +4,10 @@ const db = require('../../db');
 const config = require('../../config');
 const password = require('../../lib/password');
 const { AppError } = require('../../lib/app-error');
+const tokenGuard = require('../../lib/token-guard');
 const { EDITABLE_FIELDS } = require('./fields');
+
+const ACCESS_FIELDS = ['password_hash', 'role_id', 'status'];
 
 class UserService extends CrudService {
   async list(filters, scope) {
@@ -28,7 +31,14 @@ class UserService extends CrudService {
   async update(id, data, scope) {
     const changes = this.pick(data);
     if (data.password !== undefined) changes.password_hash = await password.hash(data.password);
-    return this.describe(this.found(await this.repository.update(id, changes, scope)));
+    const user = this.found(await this.repository.update(id, changes, scope));
+    if (ACCESS_FIELDS.some((field) => field in changes)) await this.revokeAccess(id);
+    return this.describe(user);
+  }
+
+  async revokeAccess(id) {
+    await tokenGuard.revoke(id);
+    await db('user_sessions').where('user_id', id).whereNull('revoked_at').update({ revoked_at: db.fn.now() });
   }
 
   async findBranches(id, scope) {
@@ -39,6 +49,7 @@ class UserService extends CrudService {
   async replaceBranches(id, branchIds, scope) {
     await super.findById(id, scope);
     await this.repository.replaceBranches(id, [...new Set(branchIds)]);
+    await tokenGuard.revoke(id);
     return this.repository.findBranches(id);
   }
 

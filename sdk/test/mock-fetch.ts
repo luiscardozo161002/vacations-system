@@ -2,6 +2,7 @@ export interface FetchCall {
   url: string;
   method: string;
   headers: Record<string, string>;
+  credentials?: string;
   body: unknown;
 }
 
@@ -22,6 +23,7 @@ export const mockFetch = (handler: Handler) => {
       url: String(input),
       method: init.method ?? 'GET',
       headers: (init.headers ?? {}) as Record<string, string>,
+      credentials: init.credentials,
       body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined,
     };
     calls.push(call);

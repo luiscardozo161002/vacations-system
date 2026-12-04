@@ -1,8 +1,8 @@
 'use strict';
 
 const Joi = require('joi');
-const config = require('../../config');
 const { listOf, pageSize } = require('../../lib/list-query');
+const { newPassword } = require('../../lib/password-policy');
 
 const id = Joi.number().integer().positive();
 
@@ -15,7 +15,7 @@ const fields = {
   review_actions: Joi.array().items(Joi.string().valid('approve', 'reject', 'cancel')).unique(),
 };
 
-const password = Joi.string().min(config.passwordPolicy.minLength).max(config.passwordPolicy.maxLength);
+const password = newPassword();
 
 const create = Joi.object({
   employee_id: fields.employee_id,

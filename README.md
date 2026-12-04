@@ -55,8 +55,26 @@ Todas las variables del backend están en [`backend/.env.example`](backend/.env.
 | `DB_NAME`, `DB_USER`, `JWT_SECRET` | Obligatorias |
 | `JWT_SECRET` | Con `NODE_ENV=production`, al menos 32 caracteres |
 | `TRUSTED_PROXIES` | IPs o rangos CIDR (`100.64.0.0/10`) de los proxies delante de la API; vacía si no hay proxy |
+| `COOKIE_SAME_SITE` | `Lax` (por defecto), `Strict` o `None` para las cookies de sesión; ver "Seguridad" |
+| `API_DOCS_ENABLED` | La documentación (`/documentation`, `/swagger.json`) se publica solo si es `true`; por defecto, apagada en producción |
+| `MAX_RESET_REQUESTS_PER_EMAIL`, `MAX_RESET_REQUESTS_PER_IP`, `RESET_REQUESTS_WINDOW_MINUTES` | Tope de correos de recuperación por dirección y por IP dentro de la ventana |
+| `PDF_DEFAULT_PHONE`, `PDF_LOGO_MAX_BYTES` | Teléfono del PDF cuando la empresa no tiene y tamaño máximo del logotipo |
 
-Una variable inválida detiene el arranque y nombra la variable.
+Una variable inválida detiene el arranque y nombra la variable. Con `NODE_ENV=production` el arranque además se niega si falta `DB_PASSWORD`, si `JWT_SECRET` parece un valor de ejemplo o tiene menos de 32 caracteres, si `FRONTEND_URL` o `CORS_ORIGINS` no son `https://` explícitos (sin comodines) o si `MAIL_DRIVER` no es `resend`.
+
+## Seguridad
+
+- Los accesos se revocan al instante: desactivar la cuenta, cambiar rol, sedes o contraseña invalida los tokens vigentes (`users.token_version`) y las sesiones de renovación.
+- La sesión del navegador vive en cookies `httpOnly` (`vm_access` y `vm_refresh`, `Secure` en producción): el JavaScript de la página nunca ve los tokens y no se guardan en `localStorage`. Con "Recordarme" la cookie de renovación dura `REFRESH_TOKEN_TTL_DAYS`; sin él se borra al cerrar el navegador. La API acepta cookies solo en peticiones con `Origin` permitido por `CORS_ORIGINS`, y `SameSite` frena el CSRF.
+- Las cookies exigen que la web y la API sean del mismo sitio: en producción usa un dominio propio para cada una (`app.dominio.com` y `api.dominio.com`). Los dominios `*.up.railway.app` son de sitios distintos y el navegador no enviaría las cookies con `Lax`.
+- Los clientes que no son navegador (scripts, Bruno, pruebas) siguen recibiendo `accessToken` y `refreshToken` en el cuerpo de la respuesta y usan `Authorization: Bearer`.
+- Los intentos fallidos de inicio de sesión se cuentan de forma atómica por cuenta (bloqueo tras `MAX_FAILED_LOGIN_ATTEMPTS`) y por IP, y las solicitudes de recuperación por correo y por IP. Los contadores viven en la tabla `rate_limits`, así que valen aunque haya varias instancias; se purgan a diario.
+- Un usuario inexistente, uno con contraseña incorrecta y uno inactivo responden igual hasta que se demuestra la contraseña, y el tiempo de respuesta no distingue entre ellos.
+- Cambiar el correo desde el perfil exige la contraseña actual. Las contraseñas llevan letra y número, entre `PASSWORD_MIN_LENGTH` y 72 caracteres.
+- Los logotipos de empresa solo aceptan direcciones públicas de internet (se rechazan `localhost`, redes privadas y metadatos de la nube, también al descargarlos para el PDF) y se descargan sin seguir redirecciones, con tiempo y tamaño máximos.
+- Las exportaciones CSV neutralizan fórmulas (`=`, `+`, `-`, `@`), y la API rechaza bytes nulos en cualquier parte de la petición.
+- La API responde con CSP restrictiva, `no-store`, HSTS, `nosniff` y `X-Frame-Options: DENY`; la web con CSP (`script-src 'self'`), HSTS y `frame-ancestors 'none'`.
+- [`security.test.js`](backend/test/security.test.js) es la suite de pentesting y corre en cada `npm test`: tokens falsificados, fuerza bruta concurrente, enumeración de usuarios, aislamiento por sede y por empleado, inyección y entradas hostiles, SSRF, CORS, cabeceras y revocación.
 
 ## Datos de desarrollo
 
@@ -104,7 +122,7 @@ Los Dockerfiles se construyen desde la raíz del repo (`docker build -f backend/
 3. En cada servicio, define la variable `RAILWAY_DOCKERFILE_PATH`: `backend/Dockerfile` en `api` y `frontend/Dockerfile` en `web`.
 4. En `api`, pon el healthcheck en `/api/v1/health`.
 5. Activa "Wait for CI" en ambos para que solo se despliegue lo que pasó las pruebas.
-6. Pon las variables de abajo y genera el dominio público de cada servicio.
+6. Pon las variables de abajo y asigna a cada servicio un dominio propio del mismo sitio (por ejemplo `app.sistemas-cj.com` para `web` y `api.sistemas-cj.com` para `api`): las cookies de sesión no viajan entre los dominios `*.up.railway.app`, que son de sitios distintos.
 
 Variables de `api` (las de `DB_*` referencian al servicio `Postgres`; el resto está en [`backend/.env.example`](backend/.env.example)):
 
@@ -116,8 +134,11 @@ Variables de `api` (las de `DB_*` referencian al servicio `Postgres`; el resto e
 | `FRONTEND_URL`, `CORS_ORIGINS` | Dirección pública de `web` |
 | `TRUSTED_PROXIES` | `100.64.0.0/10`, el rango de la red de Railway; sin él todos los inicios de sesión parecen venir de la misma IP |
 | `MAIL_DRIVER`, `RESEND_API_KEY`, `MAIL_FROM` | `resend`, la llave y un remitente del dominio verificado |
+| `PDF_DEFAULT_PHONE` | Teléfono que imprime el aviso cuando la empresa no tiene uno |
 
-Variables de `web` (se hornean al compilar, así que cambiarlas exige redesplegar): `VITE_API_BASE_URL` con la dirección pública de `api`, y las de [`frontend/.env.example`](frontend/.env.example) que cambien respecto a `api` (`VITE_APP_NAME`, `VITE_RESET_PASSWORD_PATH`, `VITE_PASSWORD_MIN_LENGTH`, `VITE_LOCKOUT_MINUTES`).
+Los valores de arriba se pueden pegar en el "Raw Editor" de variables de cada servicio: la plantilla se mantiene fuera de git en `backend/.env.railway` y `frontend/.env.railway` (los archivos `.env.*` están ignorados), con `JWT_SECRET` y la llave de Resend ya puestos. Las referencias `${{Postgres.PG*}}`, `${{web.RAILWAY_PUBLIC_DOMAIN}}` y `${{api.RAILWAY_PUBLIC_DOMAIN}}` suponen que los servicios se llaman `api`, `web` y `Postgres`; si se llaman distinto, cambia el nombre en la referencia. Nunca pegues la contraseña de la base: usa la referencia.
+
+Variables de `web` (se hornean al compilar, así que cambiarlas exige redesplegar): `VITE_API_BASE_URL` con la dirección pública de `api` (el build falla si falta), `API_ORIGIN` con la misma dirección (la CSP de Caddy la usa en `connect-src`, se lee al arrancar), y las de [`frontend/.env.example`](frontend/.env.example) que cambien respecto a `api` (`VITE_APP_NAME`, `VITE_RESET_PASSWORD_PATH`, `VITE_PASSWORD_MIN_LENGTH`, `VITE_LOCKOUT_MINUTES`).
 
 La carga inicial (`bootstrap` y `user:create`) se corre una vez desde tu equipo contra la base de producción. En la pestaña de conexión de `Postgres` activa el acceso público y copia host, puerto, usuario, contraseña y base; exporta `NODE_ENV=production`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` y `JWT_SECRET` en tu terminal (sin guardarlos en `backend/.env`), corre los dos comandos de "Arranque de producción" y desactiva el acceso público al terminar.
 
@@ -177,21 +198,21 @@ Para bloquear merges con CI en rojo, activa la protección de ramas en `develop`
 ```ts
 const sdk = new VacationsSdk({
   baseUrl: 'http://localhost:3000',
-  storage: myStorage,
   onSessionExpired: () => navigate('/login'),
 });
 
-await sdk.auth.login({ email, password });
+await sdk.auth.restore();
+await sdk.auth.login({ email, password, remember: true });
 const page = await sdk.employees.list({ status: ['active'], page: 1 });
 ```
 
 | Tema | Detalle |
 |---|---|
 | Recursos | `auth`, `health`, `companies`, `branches`, `departments`, `employees`, `shifts`, `notices`, `reasons`, `vacationEntitlements`, `accrualRules`, `users`, `roles`, `permissions`, `rolePermissions`, `auditLog`, `calendar`, `dashboard`, `notifications` |
-| Opciones | `baseUrl` obligatoria; `apiPrefix` (por defecto `/api/v1`), `storage` y `onSessionExpired` opcionales |
+| Opciones | `baseUrl` obligatoria; `apiPrefix` (por defecto `/api/v1`) y `onSessionExpired` opcionales |
 | Clases base | `ApiResource` (cliente y ruta), `ReadResource` (`list`, `get`) y `CrudResource` (más `create`, `update`, `remove`) |
-| Sesión | En un `401` renueva con el refresh token y reintenta una vez; si falla, borra los tokens y llama `onSessionExpired` |
-| Tokens | En memoria por defecto; `storage` con `get()` y `set()` los guarda en otro lugar |
+| Sesión | Las peticiones llevan las cookies (`credentials: 'include'`); en un `401` renueva y reintenta una vez; si falla, llama `onSessionExpired` (solo si había una sesión iniciada) |
+| Tokens | El SDK no los guarda ni los lee: viven en cookies `httpOnly`. `auth.restore()` recupera la sesión al abrir la página |
 
 ## Proxy local con NGINX (Windows)
 

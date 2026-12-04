@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { sdk } from '../services/sdk';
 import { config } from '../config';
 import { getErrorMessage } from '../utils/get-error-message';
+import { passwordHint, passwordProblem } from '../utils/password';
 import { TextField } from '../components/molecules/FormField';
 import { LoginCard } from '../layouts/LoginCard';
 import { LinkButton } from '../components/atoms/LinkButton';
@@ -20,6 +21,11 @@ export function ResetPasswordPage() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    const problem = passwordProblem(newPassword, 'La nueva contraseña');
+    if (problem) {
+      setError(problem);
+      return;
+    }
     if (newPassword !== confirmPassword) {
       setError('Las contraseñas no coinciden.');
       return;
@@ -64,12 +70,11 @@ export function ResetPasswordPage() {
           label="Nueva contraseña"
           type="password"
           autoComplete="new-password"
-          minLength={config.passwordMinLength}
-          maxLength={100}
+          maxLength={config.passwordMaxLength}
           value={newPassword}
           onChange={setNewPassword}
           required
-          hint={`Mínimo ${config.passwordMinLength} caracteres.`}
+          hint={passwordHint}
         />
         <TextField
           id="reset-password-confirm"

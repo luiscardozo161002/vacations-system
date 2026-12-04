@@ -31,7 +31,7 @@ export function EmployeeDashboard() {
         title={`Hola, ${profile.employee_name.split(' ')[0]}`}
         subtitle={[profile.department_name, profile.shift_name].filter(Boolean).join(' · ')}
       >
-        <Button onClick={() => navigate('/solicitudes')}>
+        <Button onClick={() => navigate('/solicitudes', { state: { create: true } })}>
           <Icon name="plus" /> Nueva solicitud
         </Button>
       </PageHeader>

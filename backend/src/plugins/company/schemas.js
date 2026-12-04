@@ -2,6 +2,7 @@
 
 const Joi = require('joi');
 const { pageSize, hexColor } = require('../../lib/list-query');
+const publicFetch = require('../../lib/public-fetch');
 
 const FOLIO_PATTERN = /^[A-Z0-9]{2,15}$/;
 const RFC_PATTERN = /^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/;
@@ -45,8 +46,10 @@ const fields = {
     .trim()
     .max(TEXT_MAX)
     .uri({ scheme: ['http', 'https'] })
+    .custom((value, helpers) => (publicFetch.isPublicUrl(value) ? value : helpers.error('string.publicUrl')))
     .allow(null, '')
     .messages({
+      'string.publicUrl': 'El logotipo debe ser una dirección pública de internet, no un equipo interno ni localhost',
       'string.uri': 'El logotipo debe ser una dirección web que empiece con http:// o https://',
       'string.uriCustomScheme': 'El logotipo debe ser una dirección web que empiece con http:// o https://',
       'string.max': `El logotipo admite máximo ${TEXT_MAX} caracteres`,

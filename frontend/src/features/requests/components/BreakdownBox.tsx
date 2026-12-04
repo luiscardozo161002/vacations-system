@@ -75,9 +75,13 @@ export function BreakdownBox({ preview, verb = 'Vas a tomar', placeholder }: Bre
     return (
       <Box tone="danger">
         <strong>{error.message}.</strong>
-        <br />
-        {verb}: {taken}
-        {note}.
+        {(breakdown.days > 0 || breakdown.hours > 0) && (
+          <>
+            <br />
+            {verb}: {taken}
+            {note}.
+          </>
+        )}
       </Box>
     );
   }

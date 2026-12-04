@@ -4,6 +4,16 @@ const dotenv = require('dotenv');
 
 const configPath = require.resolve('../src/config');
 
+const PRODUCTION = {
+  NODE_ENV: 'production',
+  JWT_SECRET: 'x'.repeat(32),
+  DB_PASSWORD: 'una-clave-larga',
+  FRONTEND_URL: 'https://app.ejemplo.com',
+  CORS_ORIGINS: 'https://app.ejemplo.com',
+  MAIL_DRIVER: 'resend',
+  RESEND_API_KEY: 're_x',
+};
+
 const configFor = (overrides = {}) => {
   const originalEnv = process.env;
   const loadDotenv = mock.method(dotenv, 'config', () => ({}));
@@ -130,9 +140,9 @@ describe('Config', () => {
 
   it('picks the log level from LOG_LEVEL or from the environment', () => {
     assert.equal(configFor().log.level, 'debug');
-    assert.equal(configFor({ NODE_ENV: 'production', JWT_SECRET: 'x'.repeat(32) }).log.level, 'info');
+    assert.equal(configFor(PRODUCTION).log.level, 'info');
     assert.equal(configFor({ NODE_ENV: 'test' }).log.level, 'silent');
-    assert.equal(configFor({ NODE_ENV: 'production', JWT_SECRET: 'x'.repeat(32), LOG_LEVEL: 'warn' }).log.level, 'warn');
+    assert.equal(configFor({ ...PRODUCTION, LOG_LEVEL: 'warn' }).log.level, 'warn');
     assert.equal(configFor({ LOG_LEVEL: '' }).log.level, 'debug');
   });
 
@@ -153,7 +163,14 @@ describe('Config', () => {
   it('defaults the audit and balance settings and never trusts a proxy', () => {
     const config = configFor();
 
-    assert.deepEqual(config.audit.secretFields, ['password', 'currentPassword', 'newPassword']);
+    assert.deepEqual(config.audit.secretFields, [
+      'password',
+      'currentPassword',
+      'newPassword',
+      'token',
+      'refreshToken',
+      'temporaryPassword',
+    ]);
     assert.equal(config.audit.maxUserAgentLength, 255);
     assert.equal(config.audit.maxRequestIdLength, 64);
     assert.equal(config.balance.epsilon, 0.000001);
@@ -220,7 +237,7 @@ describe('Config', () => {
       rolePermissionsPageSize: 50,
       rolePermissionsMaxPageSize: 200,
     });
-    assert.deepEqual(config.passwordPolicy, { minLength: 8, maxLength: 100 });
+    assert.deepEqual(config.passwordPolicy, { minLength: 8, maxLength: 72 });
     assert.equal(config.calendar.maxRangeDays, 62);
     assert.deepEqual(config.dashboard, { upcomingDays: 30, monthsBack: 6, listLimit: 4, myListLimit: 5 });
     assert.deepEqual(config.notifications, { listLimit: 20, pendingLimit: 10 });
@@ -290,7 +307,33 @@ describe('Config', () => {
       (error) => /JWT_SECRET/.test(error.message) && !/secreto-demasiado-corto/.test(error.message),
     );
     assert.throws(() => configFor({ NODE_ENV: 'production', JWT_SECRET: ' '.repeat(32) }), /JWT_SECRET/);
-    assert.doesNotThrow(() => configFor({ NODE_ENV: 'production', JWT_SECRET: 'a'.repeat(32) }));
+    assert.doesNotThrow(() => configFor({ ...PRODUCTION, JWT_SECRET: 'a'.repeat(32) }));
     assert.doesNotThrow(() => configFor({ NODE_ENV: 'development', JWT_SECRET: 'change-me' }));
+  });
+
+  it('refuses an unsafe production setup and names what is wrong', () => {
+    const problem = (overrides, pattern) => assert.throws(() => configFor({ ...PRODUCTION, ...overrides }), pattern);
+
+    problem({ DB_PASSWORD: '' }, /DB_PASSWORD is required/);
+    problem({ JWT_SECRET: 'change-me-in-production-please-use-a-random-one' }, /JWT_SECRET looks like a placeholder/);
+    problem({ FRONTEND_URL: 'http://app.ejemplo.com' }, /FRONTEND_URL must be the public https address/);
+    problem({ FRONTEND_URL: '' }, /FRONTEND_URL must be the public https address/);
+    problem({ CORS_ORIGINS: 'http://localhost:5173' }, /CORS_ORIGINS must list the https origins/);
+    problem({ CORS_ORIGINS: '*' }, /CORS_ORIGINS must list the https origins/);
+    problem({ CORS_ORIGINS: '' }, /CORS_ORIGINS must list the https origins/);
+    problem({ MAIL_DRIVER: 'log' }, /MAIL_DRIVER must be resend/);
+  });
+
+  it('serves the API docs only outside production unless asked', () => {
+    assert.equal(configFor().app.docsEnabled, true);
+    assert.equal(configFor(PRODUCTION).app.docsEnabled, false);
+    assert.equal(configFor({ ...PRODUCTION, API_DOCS_ENABLED: 'true' }).app.docsEnabled, true);
+  });
+
+  it('limits the reset requests and keeps the PDF phone empty by default', () => {
+    const config = configFor();
+
+    assert.deepEqual(config.auth.resetRequests, { perEmail: 3, perIp: 10, windowMinutes: 60 });
+    assert.equal(config.pdf.defaultPhone, '');
   });
 });

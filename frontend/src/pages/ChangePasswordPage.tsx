@@ -3,6 +3,7 @@ import { sdk } from '../services/sdk';
 import { config } from '../config';
 import { getErrorMessage } from '../utils/get-error-message';
 import { formatDate } from '../utils/format';
+import { passwordHint, passwordProblem } from '../utils/password';
 import { TextField } from '../components/molecules/FormField';
 import { useAuth } from '../contexts/auth-context';
 import { LoginCard } from '../layouts/LoginCard';
@@ -22,6 +23,11 @@ export function ChangePasswordPage() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    const problem = passwordProblem(newPassword, 'La nueva contraseña');
+    if (problem) {
+      setError(problem);
+      return;
+    }
     if (newPassword !== confirmPassword) {
       setError('Las contraseñas no coinciden.');
       return;
@@ -61,12 +67,11 @@ export function ChangePasswordPage() {
           label="Nueva contraseña"
           type="password"
           autoComplete="new-password"
-          minLength={config.passwordMinLength}
-          maxLength={100}
+          maxLength={config.passwordMaxLength}
           value={newPassword}
           onChange={setNewPassword}
           required
-          hint={`Mínimo ${config.passwordMinLength} caracteres.`}
+          hint={passwordHint}
         />
         <TextField
           id="cp-confirm"
