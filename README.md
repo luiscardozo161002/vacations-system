@@ -73,6 +73,20 @@ Contraseña de las cuentas: la de `SEED_PASSWORD` en `backend/.env` (`.env.examp
 
 Con `NODE_ENV=test` el seed carga en su lugar los datos ficticios de [`backend/test/seeds`](backend/test/seeds), que usan las pruebas.
 
+## Arranque de producción
+
+Con `NODE_ENV=production` y las variables de `backend/.env` ya configuradas, una base nueva se deja lista con tres comandos, sin borrar nada:
+
+```bash
+npm run migrate --workspace=backend
+npm run bootstrap --workspace=backend
+npm run user:create --workspace=backend -- --email admin@empresa.com --role SUPERUSER
+```
+
+- `migrate` crea las tablas, los roles y los permisos.
+- `bootstrap` inserta lo que falte: empresa, sedes, turnos, departamentos, reglas de acumulación, motivos y, si existe el archivo de `SEED_EMPLOYEES_FILE`, los empleados con su saldo del periodo vigente. Es idempotente: no pisa lo que RH ya editó y puede repetirse. Los empleados con menos de un año de antigüedad no reciben saldo porque ninguna regla los cubre.
+- `user:create` da de alta un SUPERUSER o un USER (este último con `--branches JOR_CAMP,JOR_HGO`) con una contraseña temporal que se imprime una sola vez; la persona debe cambiarla al entrar. `--username` es opcional y por defecto sale del correo. Los accesos de empleados se dan desde Empleados, con el correo de acceso.
+
 ## Comandos
 
 | Comando | Qué hace |
@@ -83,6 +97,8 @@ Con `NODE_ENV=test` el seed carga en su lugar los datos ficticios de [`backend/t
 | `npm run migrate:rollback --workspace=backend` | Revierte el último batch (`-- --all` revierte todo) |
 | `npm run migrate:make --workspace=backend -- <nombre>` | Crea una migración |
 | `npm run seed --workspace=backend` | Borra e inserta los datos de desarrollo |
+| `npm run bootstrap --workspace=backend` | Inserta los datos base que falten, también en producción |
+| `npm run user:create --workspace=backend -- --email <correo> --role <SUPERUSER\|USER>` | Crea una cuenta administrativa con contraseña temporal |
 | `npm run lint --workspace=backend` | ESLint del backend |
 | `npm test --workspace=backend` | Pruebas del backend |
 | `npm run build --workspace=sdk` | Compila el SDK (`dev` en modo watch) |
