@@ -7,7 +7,7 @@ const db = require('../src/db');
 const repository = require('../src/plugins/auth/repository');
 const mailer = require('../src/lib/mailer');
 const config = require('../src/config');
-const { resetEmail } = require('../src/plugins/auth/reset-email');
+const { resetEmail } = require('../src/lib/emails');
 
 const PASSWORD = 'Vacaciones2026!';
 

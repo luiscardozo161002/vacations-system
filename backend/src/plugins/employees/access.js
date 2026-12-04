@@ -1,6 +1,13 @@
 const db = require('../../db');
 const { AppError } = require('../../lib/app-error');
 const temporaryPassword = require('../../lib/temporary-password');
+const mailer = require('../../lib/mailer');
+const { accessEmail } = require('../../lib/emails');
+const authRepository = require('../auth/repository');
+const config = require('../../config');
+
+const longDate = (value) =>
+  new Date(value).toLocaleDateString('es-MX', { timeZone: config.timeZone, day: 'numeric', month: 'long', year: 'numeric' });
 
 const ACCOUNT_COLUMNS = [
   'u.user_id',
@@ -44,6 +51,27 @@ class EmployeeAccess {
       ? await this.renewAccount(account, email, trx)
       : await this.createAccount(employeeId, email, trx);
     return { account: await this.findAccount(employeeId, trx), temporary_password: temporaryPassword };
+  }
+
+  async sendEmail({ account, temporary_password: plain }, employeeName) {
+    if (!mailer.canDeliver) return false;
+
+    try {
+      await mailer.send(
+        accessEmail({
+          employeeName,
+          account,
+          temporaryPassword: plain,
+          expiresAt: longDate(account.temporary_password_expires_at),
+          company: await authRepository.companyOf(account.user_id),
+          link: config.mail.frontendUrl,
+        })
+      );
+      return true;
+    } catch (err) {
+      console.error('Could not send the access email', err);
+      return false;
+    }
   }
 
   async availableUsername(email, trx) {

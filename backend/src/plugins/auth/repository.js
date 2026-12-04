@@ -1,4 +1,5 @@
 const db = require('../../db');
+const config = require('../../config');
 const User = require('../users/model');
 const UserSession = require('./models/user-session');
 const PasswordResetToken = require('./models/password-reset-token');
@@ -101,6 +102,21 @@ class AuthRepository {
       .join('employees as e', 'e.department_id', 'd.department_id')
       .where('e.employee_id', employeeId)
       .select(BRANCH_COLUMNS);
+  }
+
+  async branchesOf({ user_id: userId, employee_id: employeeId }) {
+    const assigned = await this.findBranches(userId);
+    return assigned.length || !employeeId ? assigned : this.findEmployeeBranch(employeeId);
+  }
+
+  async companyOf(userId) {
+    const user = await this.findUserById(userId);
+    if ((await this.findRoleCode(user.role_id)) === config.roles.global) return null;
+
+    const companies = new Map((await this.branchesOf(user)).map((branch) => [branch.company_id, branch]));
+    if (companies.size !== 1) return null;
+    const [{ company_name, company_logo }] = companies.values();
+    return { name: company_name, logo: company_logo };
   }
 
   createSession(data, trx) {
