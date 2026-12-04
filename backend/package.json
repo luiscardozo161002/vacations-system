@@ -12,7 +12,9 @@
     "migrate": "knex migrate:latest",
     "migrate:make": "knex migrate:make",
     "migrate:rollback": "knex migrate:rollback",
-    "seed": "knex seed:run"
+    "seed": "knex seed:run",
+    "bootstrap": "node scripts/bootstrap.js",
+    "user:create": "node scripts/create-user.js"
   },
   "dependencies": {
     "@hapi/boom": "^10.0.1",
