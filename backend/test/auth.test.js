@@ -7,7 +7,7 @@ const db = require('../src/db');
 const repository = require('../src/plugins/auth/repository');
 const mailer = require('../src/lib/mailer');
 const config = require('../src/config');
-const { resetEmail } = require('../src/lib/emails');
+const { emails, Emails, EmailLayout } = require('../src/lib/emails');
 
 const PASSWORD = 'Vacaciones2026!';
 
@@ -331,7 +331,7 @@ describe('correo de recuperación', () => {
   };
 
   it('escapa el nombre de la empresa y usa el logo de la empresa', () => {
-    const { html } = resetEmail({ ...data, company: { name: 'Fletes & <Cía>', logo: 'https://cdn.ejemplo.com/logo.png' } });
+    const { html } = emails.reset({ ...data, company: { name: 'Fletes & <Cía>', logo: 'https://cdn.ejemplo.com/logo.png' } });
 
     assert.ok(html.includes('Fletes &amp; &lt;Cía&gt;'));
     assert.ok(!html.includes('<Cía>'));
@@ -340,11 +340,24 @@ describe('correo de recuperación', () => {
   });
 
   it('sin empresa muestra el ícono del sistema y el aviso de varias horas', () => {
-    const { html, text } = resetEmail({ ...data, company: null, hours: 2 });
+    const { html, text } = emails.reset({ ...data, company: null, hours: 2 });
 
     assert.ok(!html.includes('<img'));
     assert.ok(html.includes('Sistema de Vacaciones'));
     assert.ok(html.includes('2 horas'));
     assert.ok(text.includes(data.link));
+  });
+
+  it('usa el nombre, los colores y las iniciales configurados', () => {
+    const branded = new Emails(new EmailLayout({ name: 'Portal RH', color: '#112233', accent: '#445566', badge: 'RH' }));
+
+    const { html, subject, text } = branded.reset({ ...data, company: null });
+
+    assert.ok(html.includes('background:#112233'));
+    assert.ok(html.includes('background:#445566'));
+    assert.ok(html.includes('>RH</div>'));
+    assert.ok(html.includes('Portal RH'));
+    assert.equal(subject, 'Restablece tu contraseña del Portal RH');
+    assert.ok(text.includes('contraseña del Portal RH'));
   });
 });

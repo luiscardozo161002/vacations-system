@@ -1,4 +1,5 @@
 const { Model } = require('objection');
+const config = require('../../config');
 
 class Employee extends Model {
   static get tableName() {
@@ -18,7 +19,7 @@ class Employee extends Model {
         employee_id: { type: 'integer' },
         department_id: { type: 'integer' },
         shift_id: { type: ['integer', 'null'] },
-        employee_number: { type: 'string', pattern: '^\\d{4}$' },
+        employee_number: { type: 'string', pattern: `^\\d{${config.employee.numberLength}}$` },
         employee_name: { type: 'string', maxLength: 150 },
         start_date: { type: 'string', format: 'date' },
         birth_date: { type: ['string', 'null'], format: 'date' },

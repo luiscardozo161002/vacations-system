@@ -33,8 +33,6 @@ const usersPlugin = require('./plugins/users/routes');
 const authAuditLogPlugin = require('./plugins/auth-audit-log/routes');
 const authPlugin = require('./plugins/auth/routes');
 
-const LOG_LEVELS = { production: 'info', test: 'silent' };
-
 class ApiServer {
   constructor(config) {
     this.config = config;
@@ -43,7 +41,7 @@ class ApiServer {
   swaggerOptions() {
     return {
       info: {
-        title: 'API Documentation System Vacation Management',
+        title: this.config.app.docsTitle,
         version: pkg.version,
       },
       grouping: 'tags',
@@ -56,7 +54,7 @@ class ApiServer {
 
   loggerOptions() {
     return {
-      level: LOG_LEVELS[this.config.env] ?? 'debug',
+      level: this.config.log.level,
       redact: ['req.headers.authorization', 'req.headers.cookie'],
       ignorePaths: ['/api/v1/health'],
       ...(this.config.env === 'development' && {

@@ -62,7 +62,7 @@ Una variable inválida detiene el arranque y nombra la variable.
 
 `npm run seed --workspace=backend` borra la base y carga solo JUÁREZ DE ORIENTE (JOR): sus sedes, un departamento por sede (Campeche e Hidalgo), y los empleados que haya en `backend/src/db/seed-data/jo-employees.json`, con sus saldos de vacaciones del periodo vigente calculados por antigüedad. Ese archivo tiene datos personales, por eso no está en git: se copia a mano con el formato de `jo-employees.example.json`, y sin él el seed no carga empleados. Los empleados no tienen turno ni avisos. No corre con `NODE_ENV=production`.
 
-Contraseña de las cuentas: `Vacaciones2026!`. Solo para desarrollo.
+Contraseña de las cuentas: la de `SEED_PASSWORD` en `backend/.env` (`.env.example` trae `Vacaciones2026!`); sin esa variable el seed no corre. Solo para desarrollo.
 
 | Usuario | Correo | Rol | Empleado |
 |---|---|---|---|

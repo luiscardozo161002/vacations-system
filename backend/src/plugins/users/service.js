@@ -1,6 +1,7 @@
 const CrudService = require('../../lib/crud/crud-service');
 const repository = require('./repository');
 const db = require('../../db');
+const config = require('../../config');
 const password = require('../../lib/password');
 const { AppError } = require('../../lib/app-error');
 const { EDITABLE_FIELDS } = require('./fields');
@@ -17,7 +18,7 @@ class UserService extends CrudService {
 
   async create(data) {
     const role = await db('roles').where('role_id', data.role_id).first('role_code');
-    if (role?.role_code === 'EMPLOYEE') {
+    if (role?.role_code === config.roles.employee) {
       throw new AppError('EMPLOYEE_ACCOUNT_FROM_EMPLOYEE', 'Las cuentas de empleado se crean desde el perfil del empleado');
     }
     const user = await this.repository.create({ ...this.pick(data), password_hash: await password.hash(data.password) });

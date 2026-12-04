@@ -20,7 +20,7 @@ class CalendarService {
   }
 
   visibleTo(query, scope) {
-    if (scope.role !== 'EMPLOYEE') return scope.restrictEmployees(query, 'n.employee_id');
+    if (scope.role !== config.roles.employee) return scope.restrictEmployees(query, 'n.employee_id');
     return query.where((own) =>
       own
         .where('n.employee_id', scope.employeeId)

@@ -1,4 +1,5 @@
 const db = require('../../db');
+const config = require('../../config');
 const { buildOrderBy, paginationMeta, whereAnyOf } = require('../list-query');
 
 class CrudRepository {
@@ -33,7 +34,7 @@ class CrudRepository {
     return whereAnyOf(query, 'status', filters.status);
   }
 
-  async list({ sort, page = 1, pageSize = 20, ...filters } = {}, scope) {
+  async list({ sort, page = 1, pageSize = config.pagination.defaultPageSize, ...filters } = {}, scope) {
     const query = this.baseQuery().orderBy(buildOrderBy(sort, this.columns, this.defaultSortFor(scope)));
     this.visibleTo(query, scope);
     this.applyFilters(query, filters);

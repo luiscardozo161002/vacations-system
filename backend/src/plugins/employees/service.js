@@ -2,6 +2,7 @@ const CrudService = require('../../lib/crud/crud-service');
 const db = require('../../db');
 const repository = require('./repository');
 const access = require('./access');
+const accessNotifier = require('./access-notifier');
 const csv = require('../../lib/csv');
 const { AppError } = require('../../lib/app-error');
 const { EDITABLE_FIELDS } = require('./fields');
@@ -53,7 +54,7 @@ class EmployeeService extends CrudService {
       return { ...employee, ...(await access.grantAccess(employee.employee_id, data.email, trx)) };
     });
     if (!created.account) return created;
-    return { ...created, email_sent: await access.sendEmail(created, created.employee_name) };
+    return { ...created, email_sent: await accessNotifier.notify(created, created.employee_name) };
   }
 
   async update(id, data, scope) {
@@ -73,7 +74,7 @@ class EmployeeService extends CrudService {
   async resendAccess(id, email, scope) {
     const employee = await this.findById(id, scope);
     const granted = await db.transaction((trx) => access.grantAccess(id, email, trx));
-    return { ...granted, email_sent: await access.sendEmail(granted, employee.employee_name) };
+    return { ...granted, email_sent: await accessNotifier.notify(granted, employee.employee_name) };
   }
 
   async checkReferences(data, scope) {

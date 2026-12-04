@@ -1,13 +1,7 @@
 const db = require('../../db');
 const { AppError } = require('../../lib/app-error');
 const temporaryPassword = require('../../lib/temporary-password');
-const mailer = require('../../lib/mailer');
-const { accessEmail } = require('../../lib/emails');
-const authRepository = require('../auth/repository');
 const config = require('../../config');
-
-const longDate = (value) =>
-  new Date(value).toLocaleDateString('es-MX', { timeZone: config.timeZone, day: 'numeric', month: 'long', year: 'numeric' });
 
 const ACCOUNT_COLUMNS = [
   'u.user_id',
@@ -53,27 +47,6 @@ class EmployeeAccess {
     return { account: await this.findAccount(employeeId, trx), temporary_password: temporaryPassword };
   }
 
-  async sendEmail({ account, temporary_password: plain }, employeeName) {
-    if (!mailer.canDeliver) return false;
-
-    try {
-      await mailer.send(
-        accessEmail({
-          employeeName,
-          account,
-          temporaryPassword: plain,
-          expiresAt: longDate(account.temporary_password_expires_at),
-          company: await authRepository.companyOf(account.user_id),
-          link: config.mail.frontendUrl,
-        })
-      );
-      return true;
-    } catch (err) {
-      console.error('Could not send the access email', err);
-      return false;
-    }
-  }
-
   async availableUsername(email, trx) {
     const base = email.split('@')[0].toLowerCase().slice(0, 45);
     const taken = new Set(await trx('users').whereILike('username', `${base}%`).pluck('username'));
@@ -83,7 +56,7 @@ class EmployeeAccess {
   }
 
   async createAccount(employeeId, email, trx) {
-    const role = await trx('roles').where('role_code', 'EMPLOYEE').first('role_id');
+    const role = await trx('roles').where('role_code', config.roles.employee).first('role_id');
     const { plain, fields } = await temporaryPassword.issue();
     await trx('users').insert({
       employee_id: employeeId,
@@ -96,7 +69,7 @@ class EmployeeAccess {
   }
 
   async renewAccount(account, email, trx) {
-    if (account.role_code !== 'EMPLOYEE') {
+    if (account.role_code !== config.roles.employee) {
       throw new AppError(
         'ACCOUNT_NOT_EMPLOYEE',
         'Este empleado tiene una cuenta administrativa; su acceso se gestiona en Usuarios'

@@ -1,8 +1,10 @@
 const fs = require('fs');
 const path = require('path');
+const config = require('../../config');
 const { resetSequence } = require('../seed-helpers');
 
-const EMPLOYEES_FILE = path.join(__dirname, '../seed-data/jo-employees.json');
+const BACKEND_ROOT = path.join(__dirname, '../../..');
+const EMPLOYEES_FILE = path.resolve(BACKEND_ROOT, config.seed.employeesFile);
 
 const COMPANIES = [
   {

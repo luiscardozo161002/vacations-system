@@ -1,31 +1,22 @@
 const config = require('../config');
-
-const RESEND_URL = 'https://api.resend.com/emails';
-
-const DRIVERS = {
-  log: ({ to, subject, text }) => console.log(`[mail] to: ${to}
-subject: ${subject}
-${text}`),
-
-  resend: async ({ to, subject, text, html }) => {
-    const response = await fetch(RESEND_URL, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${config.mail.resendApiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: config.mail.from, to, subject, text, html }),
-      signal: AbortSignal.timeout(config.mail.timeoutMs),
-    });
-    if (!response.ok) throw new Error(`Resend answered ${response.status}: ${await response.text()}`);
-  },
-};
+const { LogMailDriver, ResendMailDriver } = require('./mail-drivers');
 
 class Mailer {
+  constructor(settings, drivers) {
+    this.settings = settings;
+    this.drivers = drivers;
+  }
+
   get canDeliver() {
-    return config.mail.driver !== 'log' || config.env !== 'production';
+    return this.settings.mail.driver !== 'log' || this.settings.env !== 'production';
   }
 
   send(message) {
-    return DRIVERS[config.mail.driver](message);
+    return this.drivers[this.settings.mail.driver].send(message);
   }
 }
 
-module.exports = new Mailer();
+module.exports = new Mailer(config, {
+  log: new LogMailDriver(),
+  resend: new ResendMailDriver(config.mail),
+});

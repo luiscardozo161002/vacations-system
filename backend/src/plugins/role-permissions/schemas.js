@@ -1,6 +1,9 @@
 'use strict';
 
 const Joi = require('joi');
+const config = require('../../config');
+
+const { rolePermissionsPageSize, rolePermissionsMaxPageSize } = config.pagination;
 
 const id = Joi.number().integer().positive();
 
@@ -20,7 +23,7 @@ const list = Joi.object({
   status: Joi.string().valid('active', 'inactive'),
   sort: Joi.string(),
   page: Joi.number().integer().min(1).default(1),
-  pageSize: Joi.number().integer().min(1).max(200).default(50),
+  pageSize: Joi.number().integer().min(1).max(rolePermissionsMaxPageSize).default(rolePermissionsPageSize),
 }).unknown(false);
 
 module.exports = { create, params, list };

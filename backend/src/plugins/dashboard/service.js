@@ -7,9 +7,8 @@ const entitlements = require('../vacation-entitlements/service');
 const { holidaysBetween } = require('../../lib/holidays');
 const { DEFAULT_WORKING_WEEKDAYS } = require('../../lib/request-breakdown');
 
-const { upcomingDays, listLimit, myListLimit } = config.dashboard;
+const { upcomingDays, listLimit, myListLimit, monthsBack: MONTHS_BACK } = config.dashboard;
 const TODAY = db.raw('CURRENT_DATE');
-const MONTHS_BACK = 6;
 
 class DashboardService {
   constructor({ notices, entitlements }) {
@@ -184,7 +183,7 @@ class DashboardService {
   async mySummary(scope) {
     if (!scope.employeeId) throw new AppError('EMPLOYEE_NOT_FOUND', 'Tu usuario no tiene un empleado vinculado');
 
-    const own = new DataScope({ role: 'EMPLOYEE', branchIds: [], employeeId: scope.employeeId });
+    const own = new DataScope({ role: config.roles.employee, branchIds: [], employeeId: scope.employeeId });
     const recent = { sort: '-request_date', page: 1, pageSize: myListLimit };
     const [profile, balances, requests, registered] = await Promise.all([
       this.findMyProfile(scope.employeeId),

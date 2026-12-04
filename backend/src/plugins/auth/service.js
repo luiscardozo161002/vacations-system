@@ -8,7 +8,7 @@ const opaqueTokens = require('../../lib/tokens');
 const config = require('../../config');
 const temporaryPassword = require('../../lib/temporary-password');
 const mailer = require('../../lib/mailer');
-const { resetEmail } = require('../../lib/emails');
+const { emails } = require('../../lib/emails');
 
 const addSeconds = (seconds) => new Date(Date.now() + seconds * 1000).toISOString();
 const addMinutes = (minutes) => addSeconds(minutes * 60);
@@ -169,11 +169,11 @@ class AuthService {
       );
       await this.repository.logAuditEvent(user.user_id, 'PASSWORD_RESET_REQUESTED', context, trx);
       await mailer.send(
-        resetEmail({
+        emails.reset({
           user: current,
           company,
           hours: config.auth.passwordResetTtlHours,
-          link: `${config.mail.frontendUrl}/restablecer-contrasena?token=${token}`,
+          link: `${config.mail.frontendUrl}${config.mail.resetPath}?token=${token}`,
         })
       );
     });
