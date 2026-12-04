@@ -55,8 +55,22 @@ Todas las variables del backend están en [`backend/.env.example`](backend/.env.
 | `DB_NAME`, `DB_USER`, `JWT_SECRET` | Obligatorias |
 | `JWT_SECRET` | Con `NODE_ENV=production`, al menos 32 caracteres |
 | `TRUSTED_PROXIES` | IPs o rangos CIDR (`100.64.0.0/10`) de los proxies delante de la API; vacía si no hay proxy |
+| `API_DOCS_ENABLED` | La documentación (`/documentation`, `/swagger.json`) se publica solo si es `true`; por defecto, apagada en producción |
+| `MAX_RESET_REQUESTS_PER_EMAIL`, `MAX_RESET_REQUESTS_PER_IP`, `RESET_REQUESTS_WINDOW_MINUTES` | Tope de correos de recuperación por dirección y por IP dentro de la ventana |
+| `PDF_DEFAULT_PHONE`, `PDF_LOGO_MAX_BYTES` | Teléfono del PDF cuando la empresa no tiene y tamaño máximo del logotipo |
 
-Una variable inválida detiene el arranque y nombra la variable.
+Una variable inválida detiene el arranque y nombra la variable. Con `NODE_ENV=production` el arranque además se niega si falta `DB_PASSWORD`, si `JWT_SECRET` parece un valor de ejemplo o tiene menos de 32 caracteres, si `FRONTEND_URL` o `CORS_ORIGINS` no son `https://` explícitos (sin comodines) o si `MAIL_DRIVER` no es `resend`.
+
+## Seguridad
+
+- Los accesos se revocan al instante: desactivar la cuenta, cambiar rol, sedes o contraseña invalida los tokens vigentes (`users.token_version`) y las sesiones de renovación.
+- Los intentos fallidos de inicio de sesión se cuentan de forma atómica por cuenta (bloqueo tras `MAX_FAILED_LOGIN_ATTEMPTS`) y por IP, y las solicitudes de recuperación por correo y por IP. Los contadores viven en la tabla `rate_limits`, así que valen aunque haya varias instancias; se purgan a diario.
+- Un usuario inexistente, uno con contraseña incorrecta y uno inactivo responden igual hasta que se demuestra la contraseña, y el tiempo de respuesta no distingue entre ellos.
+- Cambiar el correo desde el perfil exige la contraseña actual. Las contraseñas llevan letra y número, entre `PASSWORD_MIN_LENGTH` y 72 caracteres.
+- Los logotipos de empresa solo aceptan direcciones públicas de internet (se rechazan `localhost`, redes privadas y metadatos de la nube, también al descargarlos para el PDF) y se descargan sin seguir redirecciones, con tiempo y tamaño máximos.
+- Las exportaciones CSV neutralizan fórmulas (`=`, `+`, `-`, `@`), y la API rechaza bytes nulos en cualquier parte de la petición.
+- La API responde con CSP restrictiva, `no-store`, HSTS, `nosniff` y `X-Frame-Options: DENY`; la web con CSP (`script-src 'self'`), HSTS y `frame-ancestors 'none'`.
+- [`security.test.js`](backend/test/security.test.js) es la suite de pentesting y corre en cada `npm test`: tokens falsificados, fuerza bruta concurrente, enumeración de usuarios, aislamiento por sede y por empleado, inyección y entradas hostiles, SSRF, CORS, cabeceras y revocación.
 
 ## Datos de desarrollo
 
@@ -116,8 +130,11 @@ Variables de `api` (las de `DB_*` referencian al servicio `Postgres`; el resto e
 | `FRONTEND_URL`, `CORS_ORIGINS` | Dirección pública de `web` |
 | `TRUSTED_PROXIES` | `100.64.0.0/10`, el rango de la red de Railway; sin él todos los inicios de sesión parecen venir de la misma IP |
 | `MAIL_DRIVER`, `RESEND_API_KEY`, `MAIL_FROM` | `resend`, la llave y un remitente del dominio verificado |
+| `PDF_DEFAULT_PHONE` | Teléfono que imprime el aviso cuando la empresa no tiene uno |
 
-Variables de `web` (se hornean al compilar, así que cambiarlas exige redesplegar): `VITE_API_BASE_URL` con la dirección pública de `api`, y las de [`frontend/.env.example`](frontend/.env.example) que cambien respecto a `api` (`VITE_APP_NAME`, `VITE_RESET_PASSWORD_PATH`, `VITE_PASSWORD_MIN_LENGTH`, `VITE_LOCKOUT_MINUTES`).
+Los valores de arriba se pueden pegar en el "Raw Editor" de variables de cada servicio: la plantilla se mantiene fuera de git en `backend/.env.railway` y `frontend/.env.railway` (los archivos `.env.*` están ignorados), con `JWT_SECRET` y la llave de Resend ya puestos. Las referencias `${{Postgres.PG*}}`, `${{web.RAILWAY_PUBLIC_DOMAIN}}` y `${{api.RAILWAY_PUBLIC_DOMAIN}}` suponen que los servicios se llaman `api`, `web` y `Postgres`; si se llaman distinto, cambia el nombre en la referencia. Nunca pegues la contraseña de la base: usa la referencia.
+
+Variables de `web` (se hornean al compilar, así que cambiarlas exige redesplegar): `VITE_API_BASE_URL` con la dirección pública de `api` (el build falla si falta), `API_ORIGIN` con la misma dirección (la CSP de Caddy la usa en `connect-src`, se lee al arrancar), y las de [`frontend/.env.example`](frontend/.env.example) que cambien respecto a `api` (`VITE_APP_NAME`, `VITE_RESET_PASSWORD_PATH`, `VITE_PASSWORD_MIN_LENGTH`, `VITE_LOCKOUT_MINUTES`).
 
 La carga inicial (`bootstrap` y `user:create`) se corre una vez desde tu equipo contra la base de producción. En la pestaña de conexión de `Postgres` activa el acceso público y copia host, puerto, usuario, contraseña y base; exporta `NODE_ENV=production`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` y `JWT_SECRET` en tu terminal (sin guardarlos en `backend/.env`), corre los dos comandos de "Arranque de producción" y desactiva el acceso público al terminar.
 

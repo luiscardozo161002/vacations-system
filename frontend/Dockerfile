@@ -16,6 +16,9 @@ ARG VITE_APP_NAME
 ARG VITE_RESET_PASSWORD_PATH
 ARG VITE_PASSWORD_MIN_LENGTH
 ARG VITE_LOCKOUT_MINUTES
+ARG VITE_PASSWORD_MAX_LENGTH
+
+RUN test -n "$VITE_API_BASE_URL" || (echo "VITE_API_BASE_URL is required: the web app would not know where the API is" && exit 1)
 
 RUN npm run build --workspace=sdk && npm run build --workspace=frontend
 

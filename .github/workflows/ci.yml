@@ -69,4 +69,4 @@ jobs:
         run: docker build -f backend/Dockerfile -t vacations-api .
 
       - name: Build web image
-        run: docker build -f frontend/Dockerfile -t vacations-web .
+        run: docker build -f frontend/Dockerfile --build-arg VITE_API_BASE_URL=https://api.example.com -t vacations-web .
