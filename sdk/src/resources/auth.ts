@@ -1,17 +1,16 @@
 import { ApiResource, CallOptions } from '../core/api-resource';
 import type { HttpClient } from '../core/http-client';
-import type { AuthTokens } from '../core/token-storage';
 import type { AccountStatus } from '../types/common';
 
 export type LoginInput =
-  | { email: string; username?: never; password: string }
-  | { username: string; email?: never; password: string };
+  | { email: string; username?: never; password: string; remember?: boolean }
+  | { username: string; email?: never; password: string; remember?: boolean };
 
-export interface SessionTokens extends AuthTokens {
+export interface SessionInfo {
   expiresIn: number;
 }
 
-export interface LoginResult extends SessionTokens {
+export interface LoginResult extends SessionInfo {
   user: {
     user_id: number;
     username: string;
@@ -88,16 +87,22 @@ export class AuthResource extends ApiResource {
       body: input,
       auth: false,
     });
-    this.saveTokens(result);
+    this.http.markSignedIn(true);
     return result;
   }
 
   async logout(): Promise<void> {
-    const refreshToken = this.http.storage.get()?.refreshToken;
-    this.http.storage.set(null);
+    this.http.markSignedIn(false);
+    await this.http.request<void>(`${this.path}/logout`, { method: 'POST', auth: false });
+  }
 
-    if (refreshToken) {
-      await this.http.request<void>(`${this.path}/logout`, { method: 'POST', body: { refreshToken }, auth: false });
+  async restore(options: CallOptions = {}): Promise<CurrentUser | null> {
+    try {
+      const user = await this.me(options);
+      this.http.markSignedIn(true);
+      return user;
+    } catch {
+      return null;
     }
   }
 
@@ -106,7 +111,7 @@ export class AuthResource extends ApiResource {
   }
 
   isAuthenticated(): boolean {
-    return this.http.storage.get() !== null;
+    return this.http.isSignedIn();
   }
 
   me(options: CallOptions = {}): Promise<CurrentUser> {
@@ -117,10 +122,8 @@ export class AuthResource extends ApiResource {
     return this.http.request<CurrentUser>(`${this.path}/me`, { method: 'PATCH', body: input });
   }
 
-  async changePassword(input: ChangePasswordInput): Promise<SessionTokens> {
-    const result = await this.http.request<SessionTokens>(`${this.path}/me/password`, { method: 'POST', body: input });
-    this.saveTokens(result);
-    return result;
+  changePassword(input: ChangePasswordInput): Promise<SessionInfo> {
+    return this.http.request<SessionInfo>(`${this.path}/me/password`, { method: 'POST', body: input });
   }
 
   requestPasswordReset(email: string): Promise<PasswordResetRequestResult> {
@@ -137,9 +140,5 @@ export class AuthResource extends ApiResource {
       body: input,
       auth: false,
     });
-  }
-
-  private saveTokens({ accessToken, refreshToken }: AuthTokens): void {
-    this.http.storage.set({ accessToken, refreshToken });
   }
 }

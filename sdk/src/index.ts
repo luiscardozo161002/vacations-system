@@ -1,4 +1,4 @@
-import { HttpClient, SdkClientOptions } from './core/http-client';
+﻿import { HttpClient, SdkClientOptions } from './core/http-client';
 import {
   AccrualRulesResource,
   AuditLogResource,
@@ -26,7 +26,6 @@ export * from './core/http-client';
 export * from './core/api-error';
 export * from './core/api-resource';
 export * from './core/crud-resource';
-export * from './core/token-storage';
 export * from './types/common';
 export * from './resources';
 

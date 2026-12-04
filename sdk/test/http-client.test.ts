@@ -2,7 +2,6 @@ import { afterEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { HttpClient } from '../src/core/http-client';
 import { SdkHttpError } from '../src/core/api-error';
-import { memoryStorage } from '../src/core/token-storage';
 import { json, mockFetch } from './mock-fetch';
 
 const baseUrl = 'http://api.test';
@@ -12,17 +11,16 @@ let restore: () => void = () => undefined;
 
 afterEach(() => restore());
 
-const setup = (handler: Parameters<typeof mockFetch>[0], tokens = { accessToken: 'a1', refreshToken: 'r1' }) => {
+const setup = (handler: Parameters<typeof mockFetch>[0], signedIn = true) => {
   const mock = mockFetch(handler);
   restore = mock.restore;
-  const storage = memoryStorage();
-  storage.set(tokens);
   let expired = 0;
   const onSessionExpired = () => {
     expired += 1;
   };
-  const http = new HttpClient({ baseUrl, storage, onSessionExpired });
-  return { http, storage, calls: mock.calls, expiredCount: () => expired };
+  const http = new HttpClient({ baseUrl, onSessionExpired });
+  http.markSignedIn(signedIn);
+  return { http, calls: mock.calls, expiredCount: () => expired };
 };
 
 describe('transporte', () => {
@@ -42,7 +40,7 @@ describe('transporte', () => {
     assert.equal(calls[0].url, `${baseUrl}/api/v1/notices?status=pending%2Capproved&department_id=1%2C2`);
   });
 
-  it('manda el método, el body en JSON y el token', async () => {
+  it('manda el método, el body en JSON y las cookies de sesión', async () => {
     const { http, calls } = setup(() => json(201, { id: 1 }));
 
     const result = await http.request<{ id: number }>('/employees', { method: 'POST', body: { name: 'Ana' } });
@@ -51,7 +49,7 @@ describe('transporte', () => {
     assert.equal(calls[0].method, 'POST');
     assert.deepEqual(calls[0].body, { name: 'Ana' });
     assert.equal(calls[0].headers['Content-Type'], 'application/json');
-    assert.equal(calls[0].headers.Authorization, 'Bearer a1');
+    assert.equal(calls[0].credentials, 'include');
   });
 
   it('usa el prefijo configurado en lugar del de la API por defecto', async () => {
@@ -74,12 +72,14 @@ describe('transporte', () => {
     assert.equal(calls[1].headers['Content-Type'], 'application/json');
   });
 
-  it('no manda token en las rutas públicas', async () => {
+  it('nunca pone un token en las cabeceras', async () => {
     const { http, calls } = setup(() => json(200, {}));
 
+    await http.request('/employees');
     await http.request('/auth/login', { method: 'POST', body: {}, auth: false });
 
     assert.equal(calls[0].headers.Authorization, undefined);
+    assert.equal(calls[1].headers.Authorization, undefined);
   });
 
   it('devuelve undefined cuando la respuesta viene vacía', async () => {
@@ -143,7 +143,7 @@ describe('archivos', () => {
   it('requestBlob renueva la sesión en un 401 y reintenta', async () => {
     let attempts = 0;
     const { http } = setup((call) => {
-      if (call.url.endsWith(REFRESH_PATH)) return json(200, { accessToken: 'a2', refreshToken: 'r2' });
+      if (call.url.endsWith(REFRESH_PATH)) return json(200, { expiresIn: 900 });
       attempts += 1;
       return attempts === 1 ? json(401, {}) : new Response('%PDF', { status: 200 });
     });
@@ -154,13 +154,19 @@ describe('archivos', () => {
 });
 
 describe('renovación de sesión', () => {
-  const expiredThenOk = (call: { url: string; headers: Record<string, string> }) => {
-    if (call.url.endsWith(REFRESH_PATH)) return json(200, { accessToken: 'a2', refreshToken: 'r2', expiresIn: 900 });
-    return call.headers.Authorization === 'Bearer a2' ? json(200, { ok: true }) : json(401, { error: { code: 'UNAUTHORIZED' } });
+  const expiredThenOk = () => {
+    let renewed = false;
+    return (call: { url: string }) => {
+      if (call.url.endsWith(REFRESH_PATH)) {
+        renewed = true;
+        return json(200, { expiresIn: 900 });
+      }
+      return renewed ? json(200, { ok: true }) : json(401, { error: { code: 'UNAUTHORIZED' } });
+    };
   };
 
-  it('en un 401 renueva el token y reintenta la petición una vez', async () => {
-    const { http, storage, calls } = setup(expiredThenOk);
+  it('en un 401 renueva la sesión con la cookie y reintenta la petición una vez', async () => {
+    const { http, calls } = setup(expiredThenOk());
 
     const result = await http.request<{ ok: boolean }>('/employees');
 
@@ -169,12 +175,14 @@ describe('renovación de sesión', () => {
       calls.map((call) => call.url.replace(baseUrl, '')),
       ['/api/v1/employees', REFRESH_PATH, '/api/v1/employees'],
     );
-    assert.deepEqual(calls[1].body, { refreshToken: 'r1' });
-    assert.deepEqual(storage.get(), { accessToken: 'a2', refreshToken: 'r2' });
+    assert.equal(calls[1].method, 'POST');
+    assert.equal(calls[1].body, undefined);
+    assert.equal(calls[1].credentials, 'include');
+    assert.equal(http.isSignedIn(), true);
   });
 
   it('varias peticiones con 401 al mismo tiempo comparten un solo refresh', async () => {
-    const { http, calls } = setup(expiredThenOk);
+    const { http, calls } = setup(expiredThenOk());
 
     const results = await Promise.all([
       http.request('/employees'),
@@ -186,22 +194,22 @@ describe('renovación de sesión', () => {
     assert.equal(calls.filter((call) => call.url.endsWith(REFRESH_PATH)).length, 1);
   });
 
-  it('si el refresh se rechaza, borra la sesión, avisa y devuelve el 401', async () => {
-    const { http, storage, calls, expiredCount } = setup(() => json(401, { error: { code: 'INVALID_REFRESH_TOKEN' } }));
+  it('si el refresh se rechaza, cierra la sesión, avisa y devuelve el 401', async () => {
+    const { http, calls, expiredCount } = setup(() => json(401, { error: { code: 'INVALID_REFRESH_TOKEN' } }));
 
     await assert.rejects(http.request('/employees'), (err: unknown) => err instanceof SdkHttpError && err.status === 401);
 
-    assert.equal(storage.get(), null);
+    assert.equal(http.isSignedIn(), false);
     assert.equal(expiredCount(), 1);
     assert.equal(calls.length, 2);
   });
 
-  it('sin refresh token no intenta renovar', async () => {
-    const { http, calls, expiredCount } = setup(() => json(401, {}), { accessToken: 'a1', refreshToken: '' });
+  it('quien nunca inició sesión no recibe el aviso de sesión expirada', async () => {
+    const { http, calls, expiredCount } = setup(() => json(401, {}), false);
 
-    await assert.rejects(http.request('/employees'), (err: unknown) => err instanceof SdkHttpError && err.status === 401);
+    await assert.rejects(http.request('/auth/me'), (err: unknown) => err instanceof SdkHttpError && err.status === 401);
 
-    assert.equal(calls.length, 1);
+    assert.equal(calls.length, 2);
     assert.equal(expiredCount(), 0);
   });
 
@@ -214,13 +222,13 @@ describe('renovación de sesión', () => {
   });
 
   it('si el refresh falla por el servidor, conserva la sesión y propaga el error', async () => {
-    const { http, storage, expiredCount } = setup((call) =>
+    const { http, expiredCount } = setup((call) =>
       call.url.endsWith(REFRESH_PATH) ? json(500, { error: { code: 'INTERNAL' } }) : json(401, {}),
     );
 
     await assert.rejects(http.request('/employees'), (err: unknown) => err instanceof SdkHttpError && err.status === 500);
 
-    assert.deepEqual(storage.get(), { accessToken: 'a1', refreshToken: 'r1' });
+    assert.equal(http.isSignedIn(), true);
     assert.equal(expiredCount(), 0);
   });
 });
