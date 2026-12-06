@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const createServer = require('../src/server');
 const db = require('../src/db');
 const mailer = require('../src/lib/mailer');
+const accessNotifier = require('../src/plugins/employees/access-notifier');
 
 const PASSWORD = 'Vacaciones2026!';
 
@@ -122,10 +123,11 @@ describe('Alta de empleado con antigüedad', () => {
     assert.equal(periods.length, 1);
   });
 
-  it('no abre periodo a quien aún no cumple un año', async () => {
-    const res = await newEmployee('9008');
+  it('a quien ingresa este año le abre su periodo con los días del primer año', async () => {
+    const res = await newEmployee('9008', { start_date: new Date().toISOString().slice(0, 10) });
 
-    assert.equal(await db('vacation_entitlements').where('employee_id', res.result.employee_id).first(), undefined);
+    const period = await db('vacation_entitlements').where('employee_id', res.result.employee_id).first();
+    assert.equal(period.total_days, 12);
   });
 });
 
@@ -215,6 +217,24 @@ describe('Correo con el acceso del empleado', () => {
     assert.equal(mail.to, 'e.correo@jo.com.mx');
     assert.ok(mail.html.includes(passwordIn(mail)));
     assert.ok(mail.html.includes('JUÁREZ DE ORIENTE S.A. DE C.V.'));
+  });
+
+  it('trae el periodo de vacaciones del empleado', async (t) => {
+    const send = capture(t);
+    t.mock.method(accessNotifier, 'today', () => '2026-06-15');
+
+    await newEmployee('9024', { email: 'e.periodo@jo.com.mx', start_date: '2026-03-22' });
+
+    assert.match(mailsOf(send)[0].text, /Tu periodo de vacaciones va del 22 de marzo de 2026 al 11 de diciembre de 2026\./);
+  });
+
+  it('si se registra del 12 al 31 de diciembre el periodo es del año siguiente, de enero a diciembre', async (t) => {
+    const send = capture(t);
+    t.mock.method(accessNotifier, 'today', () => '2026-12-20');
+
+    await newEmployee('9025', { email: 'e.diciembre@jo.com.mx', start_date: '2026-11-01' });
+
+    assert.match(mailsOf(send)[0].text, /Tu periodo de vacaciones va del 1 de enero de 2027 al 11 de diciembre de 2027\./);
   });
 
   it('conserva el acceso y avisa que no se envió si el correo falla, sin mostrar la contraseña', async (t) => {

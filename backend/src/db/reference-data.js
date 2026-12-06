@@ -1,3 +1,5 @@
+const { PERIOD_START_MONTH_DAY, PERIOD_END_MONTH_DAY } = require('../lib/periods');
+
 const ACCRUAL_RULES = [
   { rule_id: 1, years_from: 1, years_to: 1, vacation_days: 12, effective_year: 2023, status: 'active' },
   { rule_id: 2, years_from: 2, years_to: 2, vacation_days: 14, effective_year: 2023, status: 'active' },
@@ -13,7 +15,7 @@ const ACCRUAL_RULES = [
 ];
 
 const REASONS = [
-  { reason_id: 1, description: 'Permiso Personal', requires_approval: true, affects_vacation_balance: true },
+  { reason_id: 1, description: 'Permiso Personal', requires_approval: true, affects_vacation_balance: false },
   { reason_id: 2, description: 'Castigo', requires_approval: true, affects_vacation_balance: false },
   { reason_id: 3, description: 'Onomástico', requires_approval: true, affects_vacation_balance: false },
   { reason_id: 4, description: 'Comisión De Trabajo', requires_approval: true, affects_vacation_balance: false },
@@ -28,18 +30,20 @@ const INSERT_CURRENT_PERIOD_ENTITLEMENTS = `
       (employee_id, period_year, years_of_service, rule_id, total_days, used_days, period_start, period_end)
   SELECT
       e.employee_id,
-      EXTRACT(YEAR FROM CURRENT_DATE)::int,
-      EXTRACT(YEAR FROM age(CURRENT_DATE, e.start_date))::int AS years_of_service,
+      y.year,
+      GREATEST(1, y.year - EXTRACT(YEAR FROM e.start_date)::int) AS years_of_service,
       r.rule_id,
       r.vacation_days,
       0,
-      (e.start_date + make_interval(years => EXTRACT(YEAR FROM age(CURRENT_DATE, e.start_date))::int))::date,
-      (e.start_date + make_interval(years => EXTRACT(YEAR FROM age(CURRENT_DATE, e.start_date))::int + 1) - INTERVAL '1 day')::date
+      GREATEST((y.year || '-${PERIOD_START_MONTH_DAY}')::date, e.start_date),
+      (y.year || '-${PERIOD_END_MONTH_DAY}')::date
   FROM employees e
+  CROSS JOIN (SELECT EXTRACT(YEAR FROM CURRENT_DATE)::int AS year) y
   JOIN vacation_accrual_rules r
-      ON EXTRACT(YEAR FROM age(CURRENT_DATE, e.start_date))::int BETWEEN r.years_from AND COALESCE(r.years_to, 999)
+      ON GREATEST(1, y.year - EXTRACT(YEAR FROM e.start_date)::int) BETWEEN r.years_from AND COALESCE(r.years_to, 999)
      AND r.status = 'active'
-     AND r.effective_year = (SELECT MAX(effective_year) FROM vacation_accrual_rules WHERE effective_year <= EXTRACT(YEAR FROM CURRENT_DATE)::int)
+     AND r.effective_year = (SELECT MAX(effective_year) FROM vacation_accrual_rules WHERE effective_year <= y.year)
+  WHERE EXTRACT(YEAR FROM e.start_date)::int <= y.year
   ON CONFLICT (employee_id, period_year) DO NOTHING
 `;
 

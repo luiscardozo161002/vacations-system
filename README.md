@@ -102,7 +102,9 @@ npm run user:create --workspace=backend -- --email admin@empresa.com --role SUPE
 ```
 
 - `migrate` crea las tablas, los roles y los permisos.
-- `bootstrap` inserta lo que falte: empresa, sedes, turnos, departamentos, reglas de acumulación, motivos y, si existe el archivo de `SEED_EMPLOYEES_FILE`, los empleados con su saldo del periodo vigente. Es idempotente: no pisa lo que RH ya editó y puede repetirse. Los empleados con menos de un año de antigüedad no reciben saldo porque ninguna regla los cubre.
+- `bootstrap` inserta lo que falte: empresa, sedes, turnos, departamentos, reglas de acumulación, motivos y, si existe el archivo de `SEED_EMPLOYEES_FILE`, los empleados con su saldo del periodo vigente. Es idempotente: no pisa lo que RH ya editó y puede repetirse. Los empleados que aún no llegan a un año de antigüedad en el año del periodo no reciben saldo porque ninguna regla los cubre.
+- Los periodos de vacaciones son de año calendario: abren el 1 de enero con los días que marca la regla de acumulación para los años de antigüedad del año (año del periodo menos año de ingreso, mínimo 1) y se pueden disfrutar hasta el 11 de diciembre; lo no usado se pierde. Quien ingresa durante el año recibe su periodo desde su fecha de ingreso hasta el 11 de diciembre, y quien ingresa del 12 al 31 de diciembre recibe el del año siguiente (el correo de acceso le dice sus fechas). Del 12 al 31 de diciembre no hay periodo abierto y no se pueden pedir vacaciones. El proceso diario del API abre los periodos y avisa una semana antes del vencimiento.
+- Al crearse una solicitud pendiente, quien tiene a cargo la sede del empleado y puede aprobar recibe un correo con el motivo, las fechas y el tiempo.
 - `user:create` da de alta un SUPERUSER o un USER (este último con `--branches JOR_CAMP,JOR_HGO`) con una contraseña temporal que se imprime una sola vez; la persona debe cambiarla al entrar. `--username` es opcional y por defecto sale del correo. Los accesos de empleados se dan desde Empleados, con el correo de acceso.
 
 ## Despliegue en Railway

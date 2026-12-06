@@ -133,6 +133,7 @@ class NoticeService extends CrudService {
     });
     const described = await this.describe(notice);
     if (described.kind === 'notice') await this.notifier.notifyEmployee(described, credentials.user_id);
+    else await this.notifier.notifyReviewers(described);
     return described;
   }
 

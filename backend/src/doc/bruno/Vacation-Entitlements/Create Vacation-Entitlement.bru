@@ -27,7 +27,7 @@ body:json {
 }
 
 docs {
-  Requeridos: `employee_id`, `period_year`, `years_of_service`, `rule_id`, `total_days`, `period_start`, `period_end` (de aniversario a aniversario). `used_days` y `used_hours` opcionales (default 0).
+  Requeridos: `employee_id`, `period_year`, `years_of_service`, `rule_id`, `total_days`, `period_start`, `period_end` (del 1 de enero al 11 de diciembre del año del periodo). `used_days` y `used_hours` opcionales (default 0).
 
   Errores: `422 INVALID_EMPLOYEE` / `INVALID_RULE` si los ids no existen; `409 VACATION_ENTITLEMENT_EXISTS` si ya existen días de vacaciones para ese empleado en ese periodo.
 }

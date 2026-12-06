@@ -56,11 +56,11 @@ class EmployeeService extends CrudService {
     });
     await rollover.openFor(created.employee_id);
     if (!created.account) return created;
-    return this.deliverAccess(created, created.employee_name);
+    return this.deliverAccess(created, created);
   }
 
-  async deliverAccess(granted, employeeName) {
-    const emailSent = await accessNotifier.notify(granted, employeeName);
+  async deliverAccess(granted, employee) {
+    const emailSent = await accessNotifier.notify(granted, employee);
     return { ...granted, temporary_password: undefined, email_sent: emailSent };
   }
 
@@ -84,7 +84,7 @@ class EmployeeService extends CrudService {
   async resendAccess(id, email, scope) {
     const employee = await this.findById(id, scope);
     const granted = await db.transaction((trx) => access.grantAccess(id, email, trx));
-    return this.deliverAccess(granted, employee.employee_name);
+    return this.deliverAccess(granted, employee);
   }
 
   async checkReferences(data, scope) {
