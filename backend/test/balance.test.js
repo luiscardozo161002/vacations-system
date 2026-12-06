@@ -6,6 +6,7 @@ const { setTimeout: wait } = require('node:timers/promises');
 const createServer = require('../src/server');
 const { holidaysOfYear } = require('../src/lib/holidays');
 const db = require('../src/db');
+const personalLeaveMigration = require('../src/db/migrations/20261204100000_personal_leave_does_not_discount');
 
 const PASSWORD = 'Vacaciones2026!';
 const EMPLOYEE = 1;
@@ -221,11 +222,35 @@ describe('Reglas al crear', () => {
     assert.equal(res.result.error.code, 'INSUFFICIENT_BALANCE');
   });
 
-  it('rechaza vacaciones de quien no cumple un año', async () => {
+  it('un empleado de nuevo ingreso sí puede pedir vacaciones de su periodo', async () => {
+    await db('vacation_entitlements')
+      .where({ employee_id: NEW_HIRE })
+      .update({ period_start: db.raw("CURRENT_DATE - INTERVAL '30 days'"), period_end: db.raw("CURRENT_DATE + INTERVAL '300 days'") });
+
     const res = await call('USER', 'POST', '/notices', { ...vacation(MONDAY), employee_id: NEW_HIRE });
 
+    assert.equal(res.statusCode, 201);
+    assert.equal(res.result.status, 'approved');
+  });
+
+  it('con el periodo vencido explica que el nuevo abre el 1 de enero', async () => {
+    await db('vacation_entitlements').where({ employee_id: EMPLOYEE }).update({ status: 'inactive' });
+
+    const res = await call('EMPLOYEE', 'POST', '/notices', vacation(MONDAY));
+    await db('vacation_entitlements').where({ employee_id: EMPLOYEE }).update({ status: 'active' });
+
     assert.equal(res.statusCode, 422);
-    assert.equal(res.result.error.code, 'NO_VACATION_YET');
+    assert.equal(res.result.error.code, 'NO_ACTIVE_PERIOD');
+    assert.match(res.result.error.message, /1 de enero.*11 de diciembre/);
+  });
+
+  it('con el periodo vencido un permiso que no es vacaciones sí se puede registrar', async () => {
+    await db('vacation_entitlements').where({ employee_id: EMPLOYEE }).update({ status: 'inactive' });
+
+    const res = await call('EMPLOYEE', 'POST', '/notices', { ...vacation(MONDAY), reason_id: WORK_COMMISSION });
+    await db('vacation_entitlements').where({ employee_id: EMPLOYEE }).update({ status: 'active' });
+
+    assert.equal(res.statusCode, 201);
   });
 
   it('rechaza fechas fuera del periodo vigente', async () => {
@@ -337,9 +362,8 @@ describe('Descuento y devolución', () => {
     assert.deepEqual(await usedBalance(), { used_days: 5, used_hours: 0 });
   });
 
-  it('un permiso personal por horas descuenta del saldo y deja las horas que sobran del día', async () => {
+  it('unas horas de vacaciones descuentan del saldo y dejan las horas que sobran del día', async () => {
     const created = await call('USER', 'POST', '/notices', vacation(MONDAY, MONDAY, {
-      reason_id: PERSONAL_LEAVE,
       absence_start_time: '07:00',
       absence_end_time: '11:00',
     }));
@@ -349,6 +373,32 @@ describe('Descuento y devolución', () => {
 
     const balance = (await call('EMPLOYEE', 'GET', '/vacation-entitlements')).result.data[0];
     assert.deepEqual(balance.available, { days: 6, hours: 4 });
+  });
+
+  it('un permiso personal no descuenta del saldo', async () => {
+    const created = await call('USER', 'POST', '/notices', vacation(MONDAY, MONDAY, {
+      reason_id: PERSONAL_LEAVE,
+      absence_start_time: '07:00',
+      absence_end_time: '11:00',
+    }));
+
+    assert.equal(created.result.status, 'approved');
+    assert.deepEqual(await usedBalance(), { used_days: 5, used_hours: 0 });
+  });
+
+  it('la migración que quita el descuento al permiso personal devuelve lo ya descontado', async () => {
+    await db('reasons').where('reason_id', PERSONAL_LEAVE).update({ affects_vacation_balance: true });
+    await call('USER', 'POST', '/notices', vacation(MONDAY, MONDAY, {
+      reason_id: PERSONAL_LEAVE,
+      absence_start_time: '07:00',
+      absence_end_time: '11:00',
+    }));
+    assert.deepEqual(await usedBalance(), { used_days: 5, used_hours: 4 });
+
+    await personalLeaveMigration.up(db);
+
+    assert.deepEqual(await usedBalance(), { used_days: 5, used_hours: 0 });
+    assert.equal((await db('reasons').where('reason_id', PERSONAL_LEAVE).first()).affects_vacation_balance, false);
   });
 
   it('aprobar espera a otra operación sobre el mismo saldo y usa el saldo actualizado', async () => {

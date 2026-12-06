@@ -104,7 +104,8 @@ class VacationRollover {
 
   async processEmployee(employee, day, summary) {
     const period = currentPeriod(employee.start_date, day);
-    if (!period) return 'Aún no cumple un año de antigüedad';
+    if (!period) return 'Su ingreso es posterior al año del periodo';
+    if (day > period.end) return null;
 
     summary.cancelled_requests += await this.cancelOldPendingRequests(employee.employee_id, period.start);
 

@@ -13,7 +13,7 @@ class NoticeBalance {
   findEmployee(trx, employeeId) {
     return trx('employees')
       .where('employee_id', employeeId)
-      .first('employee_id', 'shift_id', trx.raw("(start_date + INTERVAL '1 year')::date > CURRENT_DATE AS under_one_year"));
+      .first('employee_id', 'shift_id');
   }
 
   async findSchedule(trx, shiftId) {
@@ -79,12 +79,12 @@ class NoticeBalance {
     return { code, message };
   }
 
-  balanceProblem(employee, entitlement, request, requested, available, dailyHours) {
-    if (employee.under_one_year) {
-      return this.problem('NO_VACATION_YET', 'El empleado aún no cumple un año de antigüedad');
-    }
+  balanceProblem(entitlement, request, requested, available, dailyHours) {
     if (!entitlement) {
-      return this.problem('NO_ACTIVE_PERIOD', 'El empleado no tiene un periodo de vacaciones vigente');
+      return this.problem(
+        'NO_ACTIVE_PERIOD',
+        'No hay un periodo de vacaciones vigente: los periodos abren el 1 de enero y se pueden usar hasta el 11 de diciembre'
+      );
     }
     if (request.absence_start_date < entitlement.period_start || request.absence_end_date > entitlement.period_end) {
       return this.problem(
@@ -157,7 +157,7 @@ class NoticeBalance {
     }
 
     const available = this.availableHours(entitlement, dailyHours);
-    const error = this.balanceProblem(employee, entitlement, request, requested, available, dailyHours);
+    const error = this.balanceProblem(entitlement, request, requested, available, dailyHours);
 
     return {
       breakdown,

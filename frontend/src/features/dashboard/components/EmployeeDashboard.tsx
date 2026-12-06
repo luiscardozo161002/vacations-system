@@ -44,7 +44,9 @@ export function EmployeeDashboard() {
           <KeyValue label="Departamento">{profile.department_name}</KeyValue>
           <KeyValue label="Turno">{profile.shift_name ?? 'Sin turno'}</KeyValue>
           <KeyValue label="Fecha de ingreso">{formatDate(profile.start_date)}</KeyValue>
-          <KeyValue label="Antigüedad">{profile.years_of_service} año{profile.years_of_service === 1 ? '' : 's'}</KeyValue>
+          {profile.years_of_service >= 1 && (
+            <KeyValue label="Antigüedad">{profile.years_of_service} año{profile.years_of_service === 1 ? '' : 's'}</KeyValue>
+          )}
         </KeyValueGrid>
       </Card>
 
@@ -53,7 +55,7 @@ export function EmployeeDashboard() {
           <CardHeader>
             <CardTitle>Mis días de vacaciones</CardTitle>
           </CardHeader>
-          <EmptyState message="Aún no tienes un periodo de vacaciones abierto. Se abre al cumplir un año de antigüedad; si ya lo cumpliste, avisa a Recursos Humanos." />
+          <EmptyState message="Aún no tienes un periodo de vacaciones abierto. Los periodos abren el 1 de enero para quien ya tiene al menos un año de antigüedad en ese año; si crees que te corresponde uno, avisa a Recursos Humanos." />
         </Card>
       )}
 

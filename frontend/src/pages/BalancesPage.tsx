@@ -100,7 +100,7 @@ function BalancesTable({ canGenerate }: { canGenerate: boolean }) {
         page={page}
         onPageChange={setPage}
         loading={loading}
-        emptyMessage={error ?? 'No hay días de vacaciones generados.'}
+        emptyMessage={error ?? 'No hay días de vacaciones generados. Los periodos abren el 1 de enero y se pueden usar hasta el 11 de diciembre.'}
       />
       {confirming && (
         <ConfirmDialog

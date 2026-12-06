@@ -23,7 +23,7 @@ body:json {
 docs {
   Solo Superusuario. Corre el cierre y apertura de periodos para la fecha indicada (por defecto hoy):
   - vence los periodos cuyo `period_end` ya paso (lo no usado se pierde);
-  - abre el periodo vigente de cada empleado activo con mas de un ano, con los dias de la regla de su antiguedad;
+  - abre el periodo del año (1 de enero al 11 de diciembre) de cada empleado activo con al menos un año de antiguedad en ese año, con los dias de la regla de su antiguedad (año del periodo menos año de ingreso);
   - cancela las solicitudes de Vacaciones pendientes de periodos anteriores;
   - avisa al empleado cuando se abre su periodo y una semana antes de que venza.
 

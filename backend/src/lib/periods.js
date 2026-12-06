@@ -5,28 +5,32 @@ const config = require('../config');
 const { dayMs } = config.time;
 const { reminderDays } = config.work;
 
+const PERIOD_START_MONTH_DAY = '01-01';
+const PERIOD_END_MONTH_DAY = '12-11';
+
 const toDate = (iso) => new Date(`${iso}T00:00:00Z`);
 const toIso = (date) => date.toISOString().slice(0, 10);
 
 const addDays = (iso, days) => toIso(new Date(toDate(iso).getTime() + days * dayMs));
 
-const addYears = (iso, years) => {
-  const [year, month, day] = iso.split('-').map(Number);
-  return toIso(new Date(Date.UTC(year + years, month - 1, day)));
-};
+const periodOfYear = (startDate, year) => {
+  const startYear = Number(startDate.slice(0, 4));
+  if (year < startYear) return null;
 
-const currentPeriod = (startDate, today) => {
-  let years = Number(today.slice(0, 4)) - Number(startDate.slice(0, 4));
-  if (addYears(startDate, years) > today) years -= 1;
-  if (years < 1) return null;
-
-  const nextAnniversary = addYears(startDate, years + 1);
+  const end = `${year}-${PERIOD_END_MONTH_DAY}`;
   return {
-    yearsOfService: years,
-    start: addYears(startDate, years),
-    end: addDays(nextAnniversary, -1),
-    reminderFrom: addDays(nextAnniversary, -reminderDays),
+    yearsOfService: Math.max(1, year - startYear),
+    start: year === startYear ? startDate : `${year}-${PERIOD_START_MONTH_DAY}`,
+    end,
+    reminderFrom: addDays(end, -reminderDays),
   };
 };
 
-module.exports = { addDays, addYears, currentPeriod };
+const currentPeriod = (startDate, today) => periodOfYear(startDate, Number(today.slice(0, 4)));
+
+const openOrNextPeriod = (startDate, today) => {
+  const current = currentPeriod(startDate, today);
+  return current && today <= current.end ? current : periodOfYear(startDate, Number(today.slice(0, 4)) + 1);
+};
+
+module.exports = { PERIOD_START_MONTH_DAY, PERIOD_END_MONTH_DAY, addDays, currentPeriod, openOrNextPeriod };

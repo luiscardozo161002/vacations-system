@@ -103,7 +103,38 @@ class Emails {
     };
   }
 
-  access({ employeeName, account, temporaryPassword, expiresAt, company, link }) {
+  reviewRequest({ reviewer, employeeName, reason, range, amount, company, link }) {
+    return {
+      to: reviewer.email,
+      subject: `Nueva solicitud de ${employeeName}`,
+      text: [
+        `Hola ${reviewer.username},`,
+        '',
+        `${employeeName} envió una solicitud de aviso de ausencia que espera tu revisión:`,
+        '',
+        `Motivo: ${reason}`,
+        `Fechas: ${range}`,
+        `Tiempo: ${amount}`,
+        '',
+        `Revísala para aprobarla o rechazarla: ${link}`,
+      ].join('\n'),
+      html: this.layout.render({
+        company,
+        title: 'Tienes una solicitud por revisar',
+        intro: `Hola <strong>${escapeHtml(reviewer.username)}</strong>, <strong>${escapeHtml(employeeName)}</strong> envió una solicitud de aviso de ausencia que espera tu revisión:`,
+        details: this.credentials([
+          ['Motivo', reason],
+          ['Fechas', range],
+          ['Tiempo', amount],
+        ]),
+        button: { label: 'Revisar solicitud', url: link },
+        note: 'Solo recibes este aviso de los empleados de las sedes que tienes a cargo.',
+      }),
+    };
+  }
+
+  access({ employeeName, account, temporaryPassword, vacationPeriod, expiresAt, company, link }) {
+    const periodLine = vacationPeriod && `Tu periodo de vacaciones va del ${vacationPeriod.start} al ${vacationPeriod.end}.`;
     return {
       to: account.email,
       subject: `Tu acceso al ${this.systemName}`,
@@ -116,6 +147,7 @@ class Emails {
         `Usuario: ${account.username}`,
         `Contraseña temporal: ${temporaryPassword}`,
         '',
+        ...(periodLine ? [periodLine, ''] : []),
         link,
         '',
         `El sistema te pedirá crear una contraseña nueva al entrar. Hazlo antes del ${expiresAt}; después la temporal vence y tendrás que pedir otro acceso a Recursos Humanos.`,
@@ -130,7 +162,7 @@ class Emails {
           ['Contraseña temporal', temporaryPassword, true],
         ]),
         button: { label: 'Iniciar sesión', url: link },
-        note: `El sistema te pedirá crear una contraseña nueva al entrar. Hazlo antes del <strong>${escapeHtml(expiresAt)}</strong>; después la temporal vence y tendrás que pedir otro acceso a Recursos Humanos.`,
+        note: `${periodLine ? `${escapeHtml(periodLine)} ` : ''}El sistema te pedirá crear una contraseña nueva al entrar. Hazlo antes del <strong>${escapeHtml(expiresAt)}</strong>; después la temporal vence y tendrás que pedir otro acceso a Recursos Humanos.`,
       }),
     };
   }
