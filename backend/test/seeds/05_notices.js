@@ -1,4 +1,4 @@
-const { computeRequestBreakdown } = require('../../src/lib/request-breakdown');
+const { computeRequestBreakdown, withWeekend } = require('../../src/lib/request-breakdown');
 const reasons = require('../../src/db/seeds/05_reasons');
 
 const NOTICE_REASON_IDS = [3, 4, 7, 8];
@@ -18,6 +18,12 @@ const INSERT_NOTICES = `
   (12, 7, 2,    'approved', CURRENT_DATE - 2,  CURRENT_DATE + 1,  NULL,    NULL,    0,   'Nacimiento de hijo',                                       now() - INTERVAL '3 days',  now() - INTERVAL '2 days'),
   (8,  8, 2,    'approved', CURRENT_DATE - 7,  CURRENT_DATE - 4,  NULL,    NULL,    0,   'Fallecimiento de familiar directo',                        now() - INTERVAL '7 days',  now() - INTERVAL '7 days'),
   (10, 5, 2,    'rejected', CURRENT_DATE + 5,  CURRENT_DATE + 9,  NULL,    NULL,    0,   'Sin antiguedad suficiente: no ha cumplido su primer anio', now(),                      now())
+`;
+
+const ENABLE_WEEKEND_FOR_SINGLE_DAYS = `
+  UPDATE notices
+  SET include_saturday = TRUE, include_sunday = TRUE
+  WHERE absence_start_date = absence_end_date
 `;
 
 const LINK_NOTICES_TO_ENTITLEMENTS = `
@@ -61,6 +67,8 @@ const fillTakenDays = async (knex) => {
       'e.shift_id',
       'n.absence_start_time',
       'n.absence_end_time',
+      'n.include_saturday',
+      'n.include_sunday',
       knex.raw("to_char(n.absence_start_date, 'YYYY-MM-DD') AS start_date"),
       knex.raw("to_char(n.absence_end_date, 'YYYY-MM-DD') AS end_date")
     );
@@ -68,7 +76,7 @@ const fillTakenDays = async (knex) => {
 
   for (const notice of notices) {
     const breakdown = computeRequestBreakdown({
-      schedule: schedules.filter((day) => day.shift_id === notice.shift_id),
+      schedule: withWeekend(schedules.filter((day) => day.shift_id === notice.shift_id), notice),
       startDate: notice.start_date,
       endDate: notice.end_date,
       startTime: notice.absence_start_time,
@@ -84,6 +92,7 @@ exports.seed = async function (knex) {
   await reasons.seed(knex);
 
   await knex.raw(INSERT_NOTICES);
+  await knex.raw(ENABLE_WEEKEND_FOR_SINGLE_DAYS);
   await markAdministrativeNotices(knex);
   await fillTakenDays(knex);
 
