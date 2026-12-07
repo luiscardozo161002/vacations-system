@@ -124,7 +124,8 @@ describe('Alta de empleado con antigüedad', () => {
   });
 
   it('a quien ingresa este año le abre su periodo con los días del primer año', async () => {
-    const res = await newEmployee('9008', { start_date: new Date().toISOString().slice(0, 10) });
+    const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    const res = await newEmployee('9008', { start_date: yesterday });
 
     const period = await db('vacation_entitlements').where('employee_id', res.result.employee_id).first();
     assert.equal(period.total_days, 12);
