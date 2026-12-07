@@ -4,7 +4,7 @@ import { sdk } from '../../../services/sdk';
 import { getErrorMessage } from '../../../utils/get-error-message';
 import { useFormSubmit } from '../../../hooks/use-form-submit';
 import { todayIso } from '../../../utils/format';
-import { countWorkingDays, nextWeekday } from '../../../utils/calendar';
+import { nextWeekday } from '../../../utils/calendar';
 import { fitsWithin, firstFreeHour, overlapsAny, type TimeRange } from '../../../utils/time';
 import { FormDrawer } from '../../../components/organisms/FormDrawer';
 import { Input, Textarea } from '../../../components/atoms/Input';
@@ -42,17 +42,23 @@ interface FormState {
 }
 
 const SATURDAY = 6;
+const SUNDAY = 7;
 const NO_BUSY: TimeRange[] = [];
 
-const toPreviewInput = (form: FormState, hours: TimeRange | null): PreviewNoticeInput | null => {
+const toPreviewInput = (
+  form: FormState,
+  hours: TimeRange | null,
+  workingWeekdays: number[] = [],
+): PreviewNoticeInput | null => {
   if (!form.employee_id || !form.reason_id) return null;
-  const { start, end, skipSaturdays } = form.range;
+  const { start, end, includeSaturday, includeSunday } = form.range;
   return {
     employee_id: Number(form.employee_id),
     reason_id: Number(form.reason_id),
     absence_start_date: start,
     absence_end_date: end,
-    skip_saturdays: !form.partial && skipSaturdays && countWorkingDays(start, end, [SATURDAY]) > 0,
+    include_saturday: form.partial ? workingWeekdays.includes(SATURDAY) : includeSaturday,
+    include_sunday: form.partial ? workingWeekdays.includes(SUNDAY) : includeSunday,
     absence_start_time: hours?.start ?? null,
     absence_end_time: hours?.end ?? null,
   };
@@ -63,7 +69,7 @@ export function AbsenceForm({ title, submitLabel, reasons, employee, employees =
   const [form, setForm] = useState<FormState>({
     employee_id: employee ? String(employee.employee_id) : '',
     reason_id: String(vacation?.reason_id ?? reasons[0]?.reason_id ?? ''),
-    range: { start: nextWeekday(todayIso()), end: nextWeekday(todayIso()), skipSaturdays: true },
+    range: { start: nextWeekday(todayIso()), end: nextWeekday(todayIso()), includeSaturday: false, includeSunday: false },
     partial: false,
     hours: null,
     remarks: '',
@@ -85,7 +91,7 @@ export function AbsenceForm({ title, submitLabel, reasons, employee, employees =
   const keepsChosen = form.hours && workHours && fitsWithin(form.hours, workHours) && !overlapsAny(form.hours, busy);
   const hours = form.partial && workHours ? (keepsChosen ? form.hours : firstFreeHour(workHours, busy)) : null;
 
-  const input = toPreviewInput(form, hours);
+  const input = toPreviewInput(form, hours, preview?.working_weekdays);
   const inputKey = JSON.stringify(input);
 
   useEffect(() => {

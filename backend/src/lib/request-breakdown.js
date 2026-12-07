@@ -24,21 +24,37 @@ const datesBetween = (startDate, endDate) => {
 const isoWeekday = (date) => date.getUTCDay() || 7;
 
 const SATURDAY = 6;
+const SUNDAY = 7;
 
-const workingBlock = (schedule, date, skipSaturdays) => {
-  const weekday = isoWeekday(date);
-  if (skipSaturdays && weekday === SATURDAY) return null;
-  const day = schedule.find((entry) => entry.day_of_week === weekday);
-  if (!day || !day.is_working_day || !day.check_in_time || !day.check_out_time) return null;
+const isWorking = (day) => Boolean(day?.is_working_day && day.check_in_time && day.check_out_time);
+
+const firstWorkingDay = (schedule) =>
+  [...schedule].sort((a, b) => a.day_of_week - b.day_of_week).find(isWorking);
+
+const weekendDay = (schedule, weekday, enabled) => {
+  if (!enabled) return { day_of_week: weekday, is_working_day: false };
+  const own = schedule.find((entry) => entry.day_of_week === weekday);
+  return isWorking(own) ? own : { ...firstWorkingDay(schedule), day_of_week: weekday };
+};
+
+const withWeekend = (schedule, { include_saturday: includeSaturday, include_sunday: includeSunday }) => [
+  ...schedule.filter((entry) => entry.day_of_week < SATURDAY),
+  weekendDay(schedule, SATURDAY, includeSaturday),
+  weekendDay(schedule, SUNDAY, includeSunday),
+];
+
+const workingBlock = (schedule, date) => {
+  const day = schedule.find((entry) => entry.day_of_week === isoWeekday(date));
+  if (!isWorking(day)) return null;
   return { start: toHours(day.check_in_time), end: toHours(day.check_out_time) };
 };
 
 const toIsoDate = (date) => date.toISOString().slice(0, 10);
 
-const workingDates = ({ schedule, startDate, endDate, holidays = [], skipSaturdays = false }) => {
+const workingDates = ({ schedule, startDate, endDate, holidays = [] }) => {
   const holidaySet = new Set(holidays);
   return datesBetween(startDate, endDate)
-    .filter((date) => workingBlock(schedule, date, skipSaturdays) && !holidaySet.has(toIsoDate(date)))
+    .filter((date) => workingBlock(schedule, date) && !holidaySet.has(toIsoDate(date)))
     .map(toIsoDate);
 };
 
@@ -46,22 +62,20 @@ const clock = (time) => time.slice(0, 5);
 
 const workHoursOn = ({ schedule, date, holidays = [] }) => {
   const day = schedule.find((entry) => entry.day_of_week === isoWeekday(new Date(`${date}T00:00:00Z`)));
-  if (!day || !day.is_working_day || !day.check_in_time || !day.check_out_time || holidays.includes(date)) return null;
+  if (!isWorking(day) || holidays.includes(date)) return null;
   return { start: clock(day.check_in_time), end: clock(day.check_out_time) };
 };
 
 const workingWeekdays = (schedule) =>
   schedule
-    .filter((day) => day.is_working_day && day.check_in_time && day.check_out_time)
+    .filter(isWorking)
     .map((day) => day.day_of_week)
     .sort((a, b) => a - b);
 
 const shiftDailyHours = (schedule) => {
-  const firstWorkingDay = [...schedule]
-    .sort((a, b) => a.day_of_week - b.day_of_week)
-    .find((day) => day.is_working_day && day.check_in_time && day.check_out_time);
-  if (!firstWorkingDay) return defaultDailyHours;
-  return toHours(firstWorkingDay.check_out_time) - toHours(firstWorkingDay.check_in_time);
+  const first = firstWorkingDay(schedule);
+  if (!first) return defaultDailyHours;
+  return toHours(first.check_out_time) - toHours(first.check_in_time);
 };
 
 const DEFAULT_CHECK_IN_HOUR = defaultCheckInHour;
@@ -88,7 +102,6 @@ const computeRequestBreakdown = ({
   startTime = null,
   endTime = null,
   holidays = [],
-  skipSaturdays = false,
 }) => {
   const dates = datesBetween(startDate, endDate);
   const startHour = startTime ? toHours(startTime) : null;
@@ -102,7 +115,7 @@ const computeRequestBreakdown = ({
   const holidaySet = new Set(holidays);
 
   dates.forEach((date, index) => {
-    const block = workingBlock(schedule, date, skipSaturdays);
+    const block = workingBlock(schedule, date);
     if (!block) {
       restDays += 1;
       return;
@@ -139,6 +152,7 @@ module.exports = {
   DEFAULT_WORKING_WEEKDAYS,
   computeRequestBreakdown,
   shiftDailyHours,
+  withWeekend,
   workingDates,
   workHoursOn,
   workingWeekdays,

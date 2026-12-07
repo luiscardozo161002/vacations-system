@@ -3,6 +3,7 @@ const {
   DEFAULT_SCHEDULE,
   computeRequestBreakdown,
   shiftDailyHours,
+  withWeekend,
   workHoursOn,
   workingWeekdays,
 } = require('../../lib/request-breakdown');
@@ -119,13 +120,12 @@ class NoticeBalance {
     }
 
     const result = computeRequestBreakdown({
-      schedule,
+      schedule: withWeekend(schedule, request),
       startDate: request.absence_start_date,
       endDate: request.absence_end_date,
       startTime: request.absence_start_time,
       endTime: request.absence_end_time,
       holidays: holidaysBetween(request.absence_start_date, request.absence_end_date).map((holiday) => holiday.date),
-      skipSaturdays: request.skip_saturdays,
     });
     const breakdown = {
       days: result.fullDays,
@@ -210,7 +210,11 @@ class NoticeBalance {
 
     const employee = await this.findEmployee(trx, request.employee_id);
     const schedule = await this.findSchedule(trx, employee.shift_id);
-    const workHours = workHoursOn({ schedule, date, holidays: holidaysBetween(date, date).map((holiday) => holiday.date) });
+    const workHours = workHoursOn({
+      schedule: withWeekend(schedule, request),
+      date,
+      holidays: holidaysBetween(date, date).map((holiday) => holiday.date),
+    });
     const requested = { start: start.slice(0, 5), end: end.slice(0, 5) };
     const overlaps = (await this.busyHours(trx, request.employee_id, date, workHours, ignoreNoticeId)).some(
       (busy) => requested.start < busy.end && requested.end > busy.start
@@ -223,7 +227,7 @@ class NoticeBalance {
     const schedule = await this.findSchedule(trx, employee.shift_id);
     const date = request.absence_start_date;
     const workHours = workHoursOn({
-      schedule,
+      schedule: withWeekend(schedule, request),
       date,
       holidays: holidaysBetween(date, date).map((holiday) => holiday.date),
     });

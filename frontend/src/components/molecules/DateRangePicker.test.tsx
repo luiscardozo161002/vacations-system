@@ -2,7 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { DateRangePicker } from './DateRangePicker';
 
-const range = (start: string, end: string, skipSaturdays = false) => ({ start, end, skipSaturdays });
+const range = (start: string, end: string, includeSaturday = false, includeSunday = false) => ({
+  start,
+  end,
+  includeSaturday,
+  includeSunday,
+});
 
 const renderPicker = () => {
   const onChange = vi.fn();
@@ -56,7 +61,7 @@ describe('DateRangePicker', () => {
     render(
       <DateRangePicker
         id="r-dates"
-        value={range('2026-11-20', '2026-11-24', true)}
+        value={range('2026-11-20', '2026-11-24')}
         workingWeekdays={[1, 2, 3, 4, 5, 6]}
         onChange={onChange}
       />,
@@ -73,7 +78,7 @@ describe('DateRangePicker', () => {
     expect(screen.getAllByText('4 días')).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Aceptar' }));
 
-    expect(onChange).toHaveBeenCalledWith(range('2026-11-20', '2026-11-24', false));
+    expect(onChange).toHaveBeenCalledWith(range('2026-11-20', '2026-11-24', true));
   });
 
   it('habilitar el sábado permite pedir solo ese día', () => {
@@ -81,7 +86,7 @@ describe('DateRangePicker', () => {
     render(
       <DateRangePicker
         id="r-dates"
-        value={range('2026-11-20', '2026-11-20', true)}
+        value={range('2026-11-20', '2026-11-20')}
         workingWeekdays={[1, 2, 3, 4, 5, 6]}
         onChange={onChange}
       />,
@@ -93,18 +98,55 @@ describe('DateRangePicker', () => {
     fireEvent.click(day(21));
     fireEvent.click(screen.getByRole('button', { name: 'Aceptar' }));
 
-    expect(onChange).toHaveBeenCalledWith(range('2026-11-21', '2026-11-21', false));
+    expect(onChange).toHaveBeenCalledWith(range('2026-11-21', '2026-11-21', true));
   });
 
-  it('no ofrece habilitar el sábado si el turno no lo trabaja', () => {
+  it('un turno de lunes a viernes también puede habilitar sábado y domingo', () => {
+    const onChange = vi.fn();
     render(
       <DateRangePicker
         id="r-dates"
-        value={range('2026-11-16', '2026-11-18', true)}
+        value={range('2026-11-13', '2026-11-16')}
         workingWeekdays={[1, 2, 3, 4, 5]}
-        onChange={vi.fn()}
+        onChange={onChange}
       />,
     );
+
+    const trigger = screen.getByRole('button', { name: /Vie 13 nov/ });
+    expect(trigger.textContent).toContain('2 días');
+    expect(trigger.textContent).not.toContain('sin');
+
+    fireEvent.click(trigger);
+    expect((day(14) as HTMLButtonElement).disabled).toBe(true);
+    expect((day(15) as HTMLButtonElement).disabled).toBe(true);
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Habilitar día domingo para este empleado' }));
+    expect((day(14) as HTMLButtonElement).disabled).toBe(true);
+    expect((day(15) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getAllByText('3 días')).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Habilitar día sábado para este empleado' }));
+    expect(screen.getAllByText('4 días')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Aceptar' }));
+
+    expect(onChange).toHaveBeenCalledWith(range('2026-11-13', '2026-11-16', true, true));
+  });
+
+  it('descarta la casilla de un día que el rango ya no incluye', () => {
+    const onChange = vi.fn();
+    render(
+      <DateRangePicker id="r-dates" value={range('2026-11-16', '2026-11-18')} workingWeekdays={[1, 2, 3, 4, 5]} onChange={onChange} />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Lun 16 nov/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Habilitar día sábado para este empleado' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aceptar' }));
+
+    expect(onChange).toHaveBeenCalledWith(range('2026-11-16', '2026-11-18'));
+  });
+
+  it('no muestra las casillas mientras no se conoce el turno del empleado', () => {
+    render(<DateRangePicker id="r-dates" value={range('2026-11-16', '2026-11-18')} onChange={vi.fn()} />);
 
     fireEvent.click(screen.getByRole('button', { name: /Lun 16 nov/ }));
 

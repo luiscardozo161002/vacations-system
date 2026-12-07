@@ -2,7 +2,7 @@ const db = require('../../db');
 const config = require('../../config');
 const { AppError } = require('../../lib/app-error');
 const { holidaysBetween } = require('../../lib/holidays');
-const { DEFAULT_SCHEDULE, workingDates } = require('../../lib/request-breakdown');
+const { DEFAULT_SCHEDULE, withWeekend, workingDates } = require('../../lib/request-breakdown');
 
 const { maxRangeDays } = config.calendar;
 
@@ -50,7 +50,8 @@ class CalendarService {
         'n.absence_end_date',
         'n.absence_start_time',
         'n.absence_end_time',
-        'n.skip_saturdays'
+        'n.include_saturday',
+        'n.include_sunday'
       );
     return this.visibleTo(query, scope);
   }
@@ -75,11 +76,13 @@ class CalendarService {
         .map(({ shift_id, ...absence }) => ({
           ...absence,
           dates: workingDates({
-            schedule: shift_id ? schedules.filter((day) => day.shift_id === shift_id) : DEFAULT_SCHEDULE,
+            schedule: withWeekend(
+              shift_id ? schedules.filter((day) => day.shift_id === shift_id) : DEFAULT_SCHEDULE,
+              absence
+            ),
             startDate: absence.absence_start_date < from ? from : absence.absence_start_date,
             endDate: absence.absence_end_date > to ? to : absence.absence_end_date,
             holidays: holidays.map((holiday) => holiday.date),
-            skipSaturdays: absence.skip_saturdays,
           }),
         }))
         .filter((absence) => absence.dates.length > 0),

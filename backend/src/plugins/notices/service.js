@@ -19,7 +19,8 @@ const SCHEDULE_FIELDS = [
   'absence_end_date',
   'absence_start_time',
   'absence_end_time',
-  'skip_saturdays',
+  'include_saturday',
+  'include_sunday',
 ];
 
 const ACTIONS = {
