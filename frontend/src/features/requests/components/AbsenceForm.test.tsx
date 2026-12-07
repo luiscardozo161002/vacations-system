@@ -61,7 +61,7 @@ describe('Solicitud por horas', () => {
 
     await waitFor(() =>
       expect(preview).toHaveBeenLastCalledWith(
-        expect.objectContaining({ absence_start_date: nextWeekday(todayIso()), absence_end_date: nextWeekday(todayIso()), skip_saturdays: false }),
+        expect.objectContaining({ absence_start_date: nextWeekday(todayIso()), absence_end_date: nextWeekday(todayIso()), include_saturday: false, include_sunday: false }),
         expect.anything(),
       ),
     );

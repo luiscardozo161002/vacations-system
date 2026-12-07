@@ -138,17 +138,41 @@ describe('POST /notices/preview', () => {
     assert.deepEqual(res.result.working_weekdays, [1, 2, 3, 4, 5, 6]);
   });
 
-  it('sin contemplar el sábado, viernes a lunes consumen 2 días en lugar de 3', async () => {
-    const withSaturday = await call('EMPLOYEE', 'POST', '/notices/preview', vacation(FRIDAY, NEXT_MONDAY));
-    const withoutSaturday = await call(
+  it('habilitando el sábado, viernes a lunes consumen 3 días en lugar de 2', async () => {
+    const withoutSaturday = await call('EMPLOYEE', 'POST', '/notices/preview', vacation(FRIDAY, NEXT_MONDAY));
+    const withSaturday = await call(
       'EMPLOYEE',
       'POST',
       '/notices/preview',
-      vacation(FRIDAY, NEXT_MONDAY, { skip_saturdays: true })
+      vacation(FRIDAY, NEXT_MONDAY, { include_saturday: true })
     );
 
     assert.equal(withSaturday.result.breakdown.days, 3);
     assert.deepEqual(withoutSaturday.result.breakdown, { days: 2, hours: 0, rest_days: 2, holidays: 0, daily_hours: 8 });
+  });
+
+  it('habilitando sábado y domingo, viernes a lunes consumen 4 días', async () => {
+    const res = await call(
+      'EMPLOYEE',
+      'POST',
+      '/notices/preview',
+      vacation(FRIDAY, NEXT_MONDAY, { include_saturday: true, include_sunday: true })
+    );
+
+    assert.deepEqual(res.result.breakdown, { days: 4, hours: 0, rest_days: 0, holidays: 0, daily_hours: 8 });
+  });
+
+  it('un domingo habilitado deja pedir horas ese día con el horario del turno', async () => {
+    const res = await call('EMPLOYEE', 'POST', '/notices/preview', {
+      ...vacation(SUNDAY),
+      include_sunday: true,
+      absence_start_time: '09:00',
+      absence_end_time: '11:00',
+    });
+
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(res.result.work_hours, { start: '07:00', end: '15:00' });
+    assert.deepEqual(res.result.breakdown, { days: 0, hours: 2, rest_days: 0, holidays: 0, daily_hours: 8 });
   });
 
   it('un motivo que no descuenta igual muestra el saldo, lo usado y lo disponible', async () => {
@@ -206,7 +230,7 @@ describe('POST /notices/preview', () => {
     const res = await call('EMPLOYEE', 'POST', '/notices/preview', vacation(MONDAY, NEXT_FRIDAY));
 
     assert.equal(res.statusCode, 200);
-    assert.equal(res.result.breakdown.days, 11);
+    assert.equal(res.result.breakdown.days, 10);
     assert.deepEqual(res.result.error, {
       code: 'INSUFFICIENT_BALANCE',
       message: 'Excede los días de vacaciones disponibles: 7 días',
@@ -286,19 +310,26 @@ describe('Reglas al crear', () => {
     assert.equal(res.result.hours_taken, 3.5);
   });
 
-  it('guarda que no se contempló el sábado y descuenta solo los días trabajados', async () => {
-    const res = await call('EMPLOYEE', 'POST', '/notices', vacation(FRIDAY, NEXT_MONDAY, { skip_saturdays: true }));
+  it('guarda los días de fin de semana habilitados y los cuenta', async () => {
+    const res = await call(
+      'EMPLOYEE',
+      'POST',
+      '/notices',
+      vacation(FRIDAY, NEXT_MONDAY, { include_saturday: true, include_sunday: true })
+    );
 
     assert.equal(res.statusCode, 201);
-    assert.equal(res.result.skip_saturdays, true);
-    assert.equal(res.result.days_taken, 2);
+    assert.equal(res.result.include_saturday, true);
+    assert.equal(res.result.include_sunday, true);
+    assert.equal(res.result.days_taken, 4);
   });
 
-  it('por omisión el sábado se contempla', async () => {
+  it('por omisión el sábado y el domingo no se cuentan', async () => {
     const res = await call('EMPLOYEE', 'POST', '/notices', vacation(FRIDAY, NEXT_MONDAY));
 
-    assert.equal(res.result.skip_saturdays, false);
-    assert.equal(res.result.days_taken, 3);
+    assert.equal(res.result.include_saturday, false);
+    assert.equal(res.result.include_sunday, false);
+    assert.equal(res.result.days_taken, 2);
   });
 });
 

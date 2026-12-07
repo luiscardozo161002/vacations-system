@@ -13,7 +13,8 @@ const fields = {
   absence_end_date: isoDate,
   absence_start_time: timeString,
   absence_end_time: timeString,
-  skip_saturdays: Joi.boolean(),
+  include_saturday: Joi.boolean(),
+  include_sunday: Joi.boolean(),
   remarks: Joi.string().max(255).allow(null),
 };
 
@@ -32,7 +33,8 @@ const preview = Joi.object({
   absence_end_date: fields.absence_end_date.required(),
   absence_start_time: fields.absence_start_time,
   absence_end_time: fields.absence_end_time,
-  skip_saturdays: fields.skip_saturdays,
+  include_saturday: fields.include_saturday,
+  include_sunday: fields.include_sunday,
   ignore_notice_id: id,
 }).unknown(false);
 

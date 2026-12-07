@@ -45,7 +45,7 @@ describe('GET /calendar', () => {
     const [office, operations] = await db('notices')
       .insert([
         { employee_id: 5, reason_id: 5, kind: 'request', status: 'pending', absence_start_date: '2026-10-04', absence_end_date: '2026-10-13' },
-        { employee_id: 1, reason_id: 5, kind: 'request', status: 'pending', absence_start_date: '2026-10-24', absence_end_date: '2026-10-28' },
+        { employee_id: 1, reason_id: 5, kind: 'request', status: 'pending', absence_start_date: '2026-10-24', absence_end_date: '2026-10-28', include_saturday: true },
       ])
       .returning('notice_id');
 
@@ -74,7 +74,7 @@ describe('GET /calendar', () => {
         status: 'pending',
         absence_start_date: '2026-10-23',
         absence_end_date: '2026-10-27',
-        skip_saturdays: true,
+        include_saturday: false,
       })
       .returning('notice_id');
 

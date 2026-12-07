@@ -113,7 +113,7 @@ describe('Turno opcional', () => {
     assert.equal(cleared.result.shift_id, null);
   });
 
-  it('sin turno se usa la semana de lunes a sábado al calcular sus días', async () => {
+  it('sin turno se usa la semana de lunes a sábado y el sábado cuenta solo si se habilita', async () => {
     const created = await call('POST', '/employees', newEmployee({ employee_number: '7107', employee_name: 'Prueba Semana', shift_id: undefined, start_date: '2020-01-15' }));
     const id = created.result.employee_id;
     const reason = await db('reasons').where({ description: 'Vacaciones' }).first('reason_id');
@@ -127,8 +127,18 @@ describe('Turno opcional', () => {
       absence_end_date: sunday,
     });
 
-    assert.equal(preview.result.breakdown.days, 6);
-    assert.equal(preview.result.breakdown.rest_days, 1);
+    const withSaturday = await call('POST', '/notices/preview', {
+      employee_id: id,
+      reason_id: reason.reason_id,
+      absence_start_date: monday,
+      absence_end_date: sunday,
+      include_saturday: true,
+    });
+
+    assert.equal(preview.result.breakdown.days, 5);
+    assert.equal(preview.result.breakdown.rest_days, 2);
+    assert.equal(withSaturday.result.breakdown.days, 6);
+    assert.equal(withSaturday.result.breakdown.rest_days, 1);
   });
 });
 

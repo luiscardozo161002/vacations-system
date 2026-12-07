@@ -21,7 +21,7 @@ const approval: AuditLogEntry = {
   route: '/api/v1/notices/{noticeId}/approve',
   ip_address: '10.0.0.8',
   user_agent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36',
-  metadata: { changes: { remarks: 'Con gusto', skip_saturdays: true } },
+  metadata: { changes: { remarks: 'Con gusto', include_saturday: true } },
   created_at: '2026-11-20T15:30:00.000Z',
   username: 'r.jimenez',
   role_code: 'USER',
@@ -85,7 +85,7 @@ describe('AuditPage', () => {
     expect(detail.textContent).toContain('POST /api/v1/notices/{noticeId}/approve');
     expect(detail.textContent).toContain('Comentarios');
     expect(detail.textContent).toContain('Con gusto');
-    expect(detail.textContent).toContain('Sin contemplar sábados');
+    expect(detail.textContent).toContain('Incluye sábado');
   });
 
   it('pide solo el módulo elegido', async () => {

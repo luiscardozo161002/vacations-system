@@ -57,11 +57,12 @@ describe('Formato del PDF', () => {
     assert.equal(absenceLines({ ...days, hours_taken: 2, absence_start_time: '13:00', absence_end_time: '15:00' }).length, 2);
   });
 
-  it('indica cuando el rango no contempla el sábado', () => {
+  it('indica cuando el rango incluye sábado o domingo', () => {
     const days = { absence_start_date: '2026-11-20', absence_end_date: '2026-11-24', days_taken: 3, hours_taken: 0 };
 
-    assert.deepEqual(absenceLines({ ...days, skip_saturdays: true }).slice(1), ['Sin contemplar sábados']);
-    assert.equal(absenceLines({ ...days, skip_saturdays: false }).length, 1);
+    assert.deepEqual(absenceLines({ ...days, include_saturday: true }).slice(1), ['Incluye sábado']);
+    assert.deepEqual(absenceLines({ ...days, include_sunday: true }).slice(1), ['Incluye domingo']);
+    assert.equal(absenceLines({ ...days, include_saturday: false, include_sunday: false }).length, 1);
   });
 });
 

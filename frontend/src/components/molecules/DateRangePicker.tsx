@@ -9,11 +9,18 @@ import { Calendar } from './Calendar';
 import { CheckboxRow } from './CheckboxRow';
 
 const SATURDAY = 6;
+const SUNDAY = 7;
+
+const WEEKEND_DAYS = [
+  { weekday: SATURDAY, key: 'includeSaturday', name: 'sábado' },
+  { weekday: SUNDAY, key: 'includeSunday', name: 'domingo' },
+] as const;
 
 export interface DateRange {
   start: string;
   end: string;
-  skipSaturdays: boolean;
+  includeSaturday: boolean;
+  includeSunday: boolean;
 }
 
 interface DateRangePickerProps {
@@ -54,26 +61,34 @@ export function DateRangePicker({ id, value, onChange, min, workingWeekdays, inv
     }
   };
 
-  const coveredWeekdays = (skipSaturdays: boolean) =>
-    skipSaturdays ? workingWeekdays?.filter((weekday) => weekday !== SATURDAY) : workingWeekdays;
-  const saturdaysIn = ({ start, end }: DateRange) =>
-    workingWeekdays?.includes(SATURDAY) ? countWorkingDays(start, end, [SATURDAY]) : 0;
-  const keepsSkip = (range: DateRange) => range.skipSaturdays && saturdaysIn(range) > 0;
+  const weekdayIn = ({ start, end }: DateRange, weekday: number) => countWorkingDays(start, end, [weekday]) > 0;
+  const coveredWeekdays = (range: DateRange) =>
+    workingWeekdays && [
+      ...workingWeekdays.filter((weekday) => weekday < SATURDAY),
+      ...WEEKEND_DAYS.filter(({ key }) => range[key]).map(({ weekday }) => weekday),
+    ];
+  const skippedNames = (range: DateRange) =>
+    WEEKEND_DAYS.filter(({ weekday, key }) => workingWeekdays?.includes(weekday) && !range[key] && weekdayIn(range, weekday)).map(
+      ({ name }) => name,
+    );
 
-  const draftWeekdays = workingWeekdays?.includes(SATURDAY) ? coveredWeekdays(draft.skipSaturdays) : workingWeekdays;
+  const draftWeekdays = coveredWeekdays(draft);
   const isRestDay = draftWeekdays ? (date: string) => !draftWeekdays.includes(isoWeekday(date)) : undefined;
   const dayCount = (range: DateRange) => {
-    const weekdays = coveredWeekdays(keepsSkip(range));
+    const weekdays = coveredWeekdays(range);
     const count = formatDayCount(weekdays ? countWorkingDays(range.start, range.end, weekdays) : countDays(range.start, range.end));
-    return keepsSkip(range) ? `${count}, sin sábado` : count;
+    const skipped = skippedNames(range);
+    return skipped.length ? `${count}, sin ${skipped.join(' ni ')}` : count;
   };
 
   const accept = () => {
-    onChange({ ...draft, skipSaturdays: keepsSkip(draft) });
+    onChange({
+      ...draft,
+      includeSaturday: draft.includeSaturday && weekdayIn(draft, SATURDAY),
+      includeSunday: draft.includeSunday && weekdayIn(draft, SUNDAY),
+    });
     setOpen(false);
   };
-
-  const worksSaturdays = Boolean(workingWeekdays?.includes(SATURDAY));
 
   return (
     <PopoverPrimitive.Root open={open} onOpenChange={changeOpen}>
@@ -116,15 +131,17 @@ export function DateRangePicker({ id, value, onChange, min, workingWeekdays, inv
             onPick={pick}
           />
           {isRestDay && <p className="mt-2 text-xs text-muted">Los días en rojo son descanso del turno y no se cuentan.</p>}
-          {worksSaturdays && (
-            <CheckboxRow
-              className="mt-3"
-              checked={!draft.skipSaturdays}
-              onCheckedChange={(checked) => setDraft((prev) => ({ ...prev, skipSaturdays: checked !== true }))}
-            >
-              Habilitar día sábado para este empleado
-            </CheckboxRow>
-          )}
+          {workingWeekdays &&
+            WEEKEND_DAYS.map(({ key, name }) => (
+              <CheckboxRow
+                key={key}
+                className="mt-3"
+                checked={draft[key]}
+                onCheckedChange={(checked) => setDraft((prev) => ({ ...prev, [key]: checked === true }))}
+              >
+                Habilitar día {name} para este empleado
+              </CheckboxRow>
+            ))}
           <Button className="mt-3 w-full" onClick={accept}>
             Aceptar
           </Button>

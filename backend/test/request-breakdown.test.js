@@ -1,6 +1,6 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
-const { computeRequestBreakdown } = require('../src/lib/request-breakdown');
+const { computeRequestBreakdown, withWeekend } = require('../src/lib/request-breakdown');
 
 const week = (days) =>
   [1, 2, 3, 4, 5, 6, 7].map((day) => {
@@ -72,10 +72,41 @@ describe('computeRequestBreakdown', () => {
     assert.deepEqual(breakdown(OPERACIONES, MONDAY, SUNDAY), { fullDays: 6, partialHours: 0, restDays: 1, holidayDays: 0, dailyHours: 8 });
   });
 
-  it('en Operaciones sin contemplar el sábado, viernes a lunes son 2 días y el sábado es descanso', () => {
-    const result = computeRequestBreakdown({ schedule: OPERACIONES, startDate: FRIDAY, endDate: NEXT_MONDAY, skipSaturdays: true });
+  it('en Operaciones sin habilitar el sábado, viernes a lunes son 2 días y el sábado es descanso', () => {
+    const result = computeRequestBreakdown({ schedule: withWeekend(OPERACIONES, {}), startDate: FRIDAY, endDate: NEXT_MONDAY });
 
     assert.deepEqual(result, { fullDays: 2, partialHours: 0, restDays: 2, holidayDays: 0, dailyHours: 8 });
+  });
+
+  it('habilitar el sábado en Operaciones usa el horario del sábado', () => {
+    const schedule = withWeekend(OPERACIONES, { include_saturday: true });
+
+    assert.deepEqual(computeRequestBreakdown({ schedule, startDate: SATURDAY, endDate: SATURDAY }).fullDays, 1);
+    assert.deepEqual(computeRequestBreakdown({ schedule, startDate: SATURDAY, endDate: SATURDAY, startTime: '07:00', endTime: '10:00' }).partialHours, 3);
+  });
+
+  it('habilitar sábado y domingo en Oficinas cuenta cada uno como un día del turno', () => {
+    const schedule = withWeekend(OFICINAS, { include_saturday: true, include_sunday: true });
+
+    assert.deepEqual(computeRequestBreakdown({ schedule, startDate: FRIDAY, endDate: NEXT_MONDAY }), {
+      fullDays: 4,
+      partialHours: 0,
+      restDays: 0,
+      holidayDays: 0,
+      dailyHours: 9,
+    });
+  });
+
+  it('habilitar solo el domingo deja el sábado como descanso', () => {
+    const schedule = withWeekend(OFICINAS, { include_sunday: true });
+
+    assert.deepEqual(computeRequestBreakdown({ schedule, startDate: SATURDAY, endDate: SUNDAY }), {
+      fullDays: 1,
+      partialHours: 0,
+      restDays: 1,
+      holidayDays: 0,
+      dailyHours: 9,
+    });
   });
 
   it('en Operaciones contemplando el sábado, viernes a lunes son 3 días', () => {
