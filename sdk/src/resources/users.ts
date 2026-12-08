@@ -38,18 +38,25 @@ export interface CreateUserInput {
   role_id: number;
   username: string;
   email: string;
-  password: string;
   status?: AccountStatus;
   review_actions?: ReviewAction[];
 }
 
 export type UpdateUserInput = Partial<CreateUserInput>;
 
+export interface CreatedUser extends User {
+  email_sent: boolean;
+}
+
 export type AssignedBranch = Omit<UserBranch, 'company_name' | 'company_logo'>;
 
 export class UsersResource extends CrudResource<User, ListUsersParams, CreateUserInput, UpdateUserInput> {
   constructor(http: HttpClient) {
     super(http, '/users');
+  }
+
+  override create(input: CreateUserInput): Promise<CreatedUser> {
+    return this.http.request<CreatedUser>(this.path, { method: 'POST', body: input });
   }
 
   branches(userId: number): Promise<AssignedBranch[]> {

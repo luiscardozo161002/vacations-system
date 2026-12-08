@@ -305,7 +305,7 @@ describe('Pentest: autorización y aislamiento de datos', () => {
       ['PATCH', '/employees/2', { employee_name: 'Cambiado' }],
       ['DELETE', '/employees/2'],
       ['GET', '/users'],
-      ['POST', '/users', { role_id: 1, username: 'intruso', email: 'intruso@x.com', password: 'Clave2026ok' }],
+      ['POST', '/users', { role_id: 1, username: 'intruso', email: 'intruso@x.com' }],
       ['PATCH', '/users/1', { status: 'inactive' }],
       ['GET', '/auth-audit-log'],
       ['POST', '/role-permissions', { role_id: 3, permission_id: 1 }],
@@ -376,7 +376,7 @@ describe('Pentest: autorización y aislamiento de datos', () => {
 
   it('un usuario de RH no puede crear cuentas ni cambiar permisos', async () => {
     for (const [method, url, payload] of [
-      ['POST', '/users', { role_id: 1, username: 'otro', email: 'otro@x.com', password: 'Clave2026ok' }],
+      ['POST', '/users', { role_id: 1, username: 'otro', email: 'otro@x.com' }],
       ['PUT', '/users/1/branches', { branch_ids: [1] }],
       ['PATCH', '/users/2', { role_id: 1 }],
       ['POST', '/role-permissions', { role_id: 2, permission_id: 1 }],
@@ -722,16 +722,6 @@ describe('Pentest: revocación inmediata de accesos', () => {
 
     assert.equal((await call('GET', '/auth/me', { token })).statusCode, 401);
     await resetUser(OTHER_EMPLOYEE);
-  });
-
-  it('un token y su sesión dejan de servir cuando un administrador cambia la contraseña', async () => {
-    const session = (await login(OTHER_EMPLOYEE)).result;
-    await call('PATCH', '/users/3', { token: tokens.superuser, payload: { password: 'Reasignada2026' } });
-
-    assert.equal((await call('GET', '/auth/me', { token: session.accessToken })).statusCode, 401);
-    const refreshed = await call('POST', '/auth/refresh', { payload: { refreshToken: session.refreshToken } });
-    assert.equal(refreshed.statusCode, 401);
-    assert.equal((await login(OTHER_EMPLOYEE, 'Reasignada2026')).statusCode, 200);
   });
 
   it('un token deja de servir cuando el usuario cambia su contraseña, pero el nuevo sí', async () => {

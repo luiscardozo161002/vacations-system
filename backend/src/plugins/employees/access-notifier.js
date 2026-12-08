@@ -39,7 +39,7 @@ class AccessNotifier {
           employeeName: employee.employee_name,
           account,
           temporaryPassword,
-          vacationPeriod: this.vacationPeriod(employee.start_date),
+          vacationPeriod: employee.start_date && this.vacationPeriod(employee.start_date),
           expiresAt: this.longDate(account.temporary_password_expires_at),
           company: await this.companies.companyOf(account.user_id),
           link: this.settings.mail.frontendUrl,
