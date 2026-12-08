@@ -46,6 +46,14 @@ describe('Usuarios', () => {
       ...payload,
     });
 
+  it('el listado solo trae cuentas administrativas, no las de empleado', async () => {
+    const res = await call('GET', '/users?pageSize=100');
+
+    assert.ok(res.result.data.length > 0);
+    assert.ok(res.result.data.every((user) => user.role_code !== 'EMPLOYEE'));
+    assert.ok(!res.result.data.some((user) => user.username === 'j.perez'));
+  });
+
   it('el alta devuelve el usuario listo para la tabla', async (t) => {
     t.mock.method(mailer, 'send', () => {});
     const role = await db('roles').where({ role_code: 'USER' }).first('role_id');
