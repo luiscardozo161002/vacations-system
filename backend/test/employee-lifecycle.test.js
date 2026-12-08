@@ -4,6 +4,7 @@ const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const createServer = require('../src/server');
 const db = require('../src/db');
+const mailer = require('../src/lib/mailer');
 
 const PASSWORD = 'Vacaciones2026!';
 const DEPARTMENT = 1;
@@ -148,7 +149,6 @@ describe('Cuentas de empleado', () => {
     const res = await call('POST', '/users', {
       username: 'empleado.directo',
       email: 'empleado.directo@jo.com.mx',
-      password: 'Temporal2026!',
       role_id: roleId,
     });
 
@@ -211,14 +211,15 @@ describe('Eliminar y desactivar', () => {
     assert.ok(names(await call('GET', '/departments?status=inactive&pageSize=100')).includes('Prueba Oculto'));
   });
 
-  it('un usuario desactivado queda visible para el superusuario y no puede entrar', async () => {
+  it('un usuario desactivado queda visible para el superusuario y no puede entrar', async (t) => {
+    const send = t.mock.method(mailer, 'send', () => {});
     const roleId = (await db('roles').where({ role_code: 'USER' }).first('role_id')).role_id;
     const created = await call('POST', '/users', {
       username: 'rh.eliminar',
       email: 'rh.eliminar@jo.com.mx',
-      password: 'Temporal2026!',
       role_id: roleId,
     });
+    const temporary = send.mock.calls[0].arguments[0].text.match(/Contraseña temporal: (\S+)/)[1];
 
     assert.equal((await call('DELETE', `/users/${created.result.user_id}`)).statusCode, 204);
     assert.ok(names(await call('GET', '/users?status=inactive&pageSize=100')).includes('rh.eliminar'));
@@ -226,7 +227,7 @@ describe('Eliminar y desactivar', () => {
     const login = await server.inject({
       method: 'POST',
       url: '/api/v1/auth/login',
-      payload: { email: 'rh.eliminar@jo.com.mx', password: 'Temporal2026!' },
+      payload: { email: 'rh.eliminar@jo.com.mx', password: temporary },
     });
     assert.equal(login.result.error.code, 'ACCOUNT_INACTIVE');
   });

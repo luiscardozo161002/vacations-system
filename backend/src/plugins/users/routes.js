@@ -42,8 +42,8 @@ module.exports = new UserRoutes({
   descriptions: {
     list: 'List users (never returns password_hash)',
     get: 'Get a user by ID (never returns password_hash)',
-    create: 'Create a user (password is hashed before storing)',
-    update: 'Update a user (password is re-hashed if sent)',
+    create: 'Create a user with a temporary password that is only sent to their email',
+    update: 'Update a user (passwords are never set here: they are changed by the user or reset by email)',
   },
   permissions: { view: 'users:view', create: 'users:create', update: 'users:update', delete: 'users:delete' },
   schemas,

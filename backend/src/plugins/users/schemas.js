@@ -2,7 +2,6 @@
 
 const Joi = require('joi');
 const { listOf, pageSize } = require('../../lib/list-query');
-const { newPassword } = require('../../lib/password-policy');
 
 const id = Joi.number().integer().positive();
 
@@ -15,8 +14,6 @@ const fields = {
   review_actions: Joi.array().items(Joi.string().valid('approve', 'reject', 'cancel')).unique(),
 };
 
-const password = newPassword();
-
 const create = Joi.object({
   employee_id: fields.employee_id,
   role_id: fields.role_id.required(),
@@ -24,10 +21,9 @@ const create = Joi.object({
   email: fields.email.required(),
   status: fields.status.default('active'),
   review_actions: fields.review_actions,
-  password: password.required(),
 }).unknown(false);
 
-const update = Joi.object({ ...fields, password }).min(1).unknown(false);
+const update = Joi.object(fields).min(1).unknown(false);
 
 const params = Joi.object({
   userId: id.required(),

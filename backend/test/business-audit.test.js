@@ -4,6 +4,7 @@ const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const createServer = require('../src/server');
 const db = require('../src/db');
+const mailer = require('../src/lib/mailer');
 const { ClientIp } = require('../src/lib/client-ip');
 
 const clientIp = (request, trustedProxies) => new ClientIp(trustedProxies).resolve(request);
@@ -130,18 +131,17 @@ describe('Auditoría de empleados, reglas, usuarios y permisos', () => {
     assert.equal(event.result, 'success');
   });
 
-  it('nunca guarda contraseñas en el detalle', async () => {
-    await call('SUPERUSER', 'POST', '/users', {
-      role_id: 3,
-      username: 'auditado',
-      email: 'auditado@jo.com.mx',
-      password: 'NoDebeVerse2026',
-    });
+  it('nunca guarda la contraseña temporal en el detalle', async (t) => {
+    const send = t.mock.method(mailer, 'send', () => {});
+
+    const role = await db('roles').where({ role_code: 'USER' }).first('role_id');
+
+    await call('SUPERUSER', 'POST', '/users', { role_id: role.role_id, username: 'auditado', email: 'auditado@jo.com.mx' });
     const event = await lastEvent('USER_CREATED');
 
+    const temporary = send.mock.calls[0].arguments[0].text.match(/Contraseña temporal: (\S+)/)[1];
     assert.equal(event.metadata.changes.username, 'auditado');
-    assert.equal(event.metadata.changes.password, undefined);
-    assert.doesNotMatch(JSON.stringify(event.metadata), /NoDebeVerse2026/);
+    assert.doesNotMatch(JSON.stringify(event.metadata), new RegExp(temporary.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   });
 
   it('registra cambios de reglas y de permisos', async () => {

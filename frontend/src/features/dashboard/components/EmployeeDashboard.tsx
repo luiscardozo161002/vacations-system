@@ -73,11 +73,7 @@ export function EmployeeDashboard() {
           </KeyValueGrid>
           <ProgressBar percent={usedShare} color="var(--chart-3)" className="mb-4" />
           <Divider />
-          <CardTitle className="mt-3.5 mb-2.5">Horas de permisos (dentro del día en curso)</CardTitle>
-          <p className="mb-2.5 text-[12.5px] text-muted">
-            Tu turno equivale a {balance.daily_hours}h al día. Las horas de permiso ya tomadas se descuentan de ese día antes de
-            consumir un día completo.
-          </p>
+          <CardTitle className="mt-3.5 mb-2.5">Horas de permisos</CardTitle>
           <KeyValueGrid>
             <KeyValue label="Horas usadas">{balance.used_hours} h</KeyValue>
             <KeyValue label="Horas restantes hoy">{balance.available.hours} h</KeyValue>

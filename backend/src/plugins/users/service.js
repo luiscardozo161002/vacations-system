@@ -2,12 +2,13 @@ const CrudService = require('../../lib/crud/crud-service');
 const repository = require('./repository');
 const db = require('../../db');
 const config = require('../../config');
-const password = require('../../lib/password');
+const temporaryPassword = require('../../lib/temporary-password');
+const accessNotifier = require('../employees/access-notifier');
 const { AppError } = require('../../lib/app-error');
 const tokenGuard = require('../../lib/token-guard');
 const { EDITABLE_FIELDS } = require('./fields');
 
-const ACCESS_FIELDS = ['password_hash', 'role_id', 'status'];
+const ACCESS_FIELDS = ['role_id', 'status'];
 
 class UserService extends CrudService {
   async list(filters, scope) {
@@ -24,13 +25,14 @@ class UserService extends CrudService {
     if (role?.role_code === config.roles.employee) {
       throw new AppError('EMPLOYEE_ACCOUNT_FROM_EMPLOYEE', 'Las cuentas de empleado se crean desde el perfil del empleado');
     }
-    const user = await this.repository.create({ ...this.pick(data), password_hash: await password.hash(data.password) });
-    return this.describe(user);
+    const { plain, fields } = await temporaryPassword.issue();
+    const user = await this.repository.create({ ...this.pick(data), ...fields });
+    const emailSent = await accessNotifier.notify({ account: user, temporary_password: plain }, { employee_name: user.username });
+    return { ...(await this.describe(user)), email_sent: emailSent };
   }
 
   async update(id, data, scope) {
     const changes = this.pick(data);
-    if (data.password !== undefined) changes.password_hash = await password.hash(data.password);
     const user = this.found(await this.repository.update(id, changes, scope));
     if (ACCESS_FIELDS.some((field) => field in changes)) await this.revokeAccess(id);
     return this.describe(user);
