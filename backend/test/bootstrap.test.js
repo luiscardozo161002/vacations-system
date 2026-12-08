@@ -62,6 +62,27 @@ describe('Bootstrap de datos base', () => {
       });
     }));
 
+  it('usa la antigüedad y los días del archivo y calcula por ley a quien no los trae', () =>
+    inEmptyDatabase(async (trx) => {
+      const listed = path.join(directory, 'listed.json');
+      fs.writeFileSync(listed, JSON.stringify([{ ...EMPLOYEES[0], seniority_years: 3, vacation_days: 16 }, EMPLOYEES[1]]));
+
+      await loadBaseData(trx, { employeesFile: listed });
+
+      const periods = await trx('vacation_entitlements as ve')
+        .join('employees as e', 'e.employee_id', 've.employee_id')
+        .join('vacation_accrual_rules as r', 'r.rule_id', 've.rule_id')
+        .orderBy('e.employee_number')
+        .select('e.employee_number', 've.years_of_service', 've.total_days', 'r.years_from');
+      assert.deepEqual(
+        periods.map(({ employee_number, years_of_service, total_days, years_from }) => [employee_number, years_of_service, total_days, years_from]),
+        [
+          ['0001', 3, 16, 3],
+          ['0002', new Date().getFullYear() - 2018, 22, 6],
+        ]
+      );
+    }));
+
   it('es idempotente y no pisa lo que RH ya editó', () =>
     inEmptyDatabase(async (trx) => {
       await loadBaseData(trx, { employeesFile });

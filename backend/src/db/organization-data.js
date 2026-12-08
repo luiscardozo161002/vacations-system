@@ -1,4 +1,6 @@
 const fs = require('fs');
+const path = require('path');
+const config = require('../config');
 
 const COMPANIES = [
   {
@@ -48,7 +50,9 @@ const DEPARTMENTS = [
 
 const DEPARTMENT_BY_BRANCH = { Campeche: 1, Hidalgo: 2 };
 
-const loadEmployees = (file) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : []);
+const SEED_EMPLOYEES_FILE = path.resolve(__dirname, '../..', config.seed.employeesFile);
+
+const loadEmployees = (file = SEED_EMPLOYEES_FILE) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : []);
 
 const toEmployee = ({ employee_number, employee_name, branch, start_date, birth_date }) => {
   if (!DEPARTMENT_BY_BRANCH[branch]) throw new Error(`Employee ${employee_number} has an unknown branch: ${branch}`);
