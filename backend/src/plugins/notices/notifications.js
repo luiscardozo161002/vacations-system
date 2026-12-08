@@ -36,7 +36,7 @@ class NoticeNotifier {
   }
 
   async notifyEmployee(notice, actorUserId) {
-    const user = await db('users').where('employee_id', notice.employee_id).first('user_id');
+    const user = await db('users').where('employee_id', notice.employee_id).first('user_id', 'email');
     if (!user || user.user_id === actorUserId) return;
 
     await notifier.send({
@@ -47,6 +47,27 @@ class NoticeNotifier {
       body: `${notice.reason_description}, ${this.describeRange(notice)}.`,
       link: LINKS[notice.kind],
     });
+    if (notice.kind === 'request' && notice.status === 'approved') await this.emailApproval(user, notice);
+  }
+
+  async emailApproval(user, notice) {
+    if (!mailer.canDeliver) return;
+
+    try {
+      await mailer.send(
+        emails.requestApproved({
+          to: user.email,
+          employeeName: notice.employee_name,
+          reason: notice.reason_description,
+          range: this.describeRange(notice),
+          amount: this.describeAmount(notice),
+          company: await authRepository.companyOf(user.user_id),
+          link: `${config.mail.frontendUrl}${LINKS.request}`,
+        })
+      );
+    } catch (err) {
+      console.error('Could not send the approval email', err);
+    }
   }
 
   findReviewers(employeeId) {

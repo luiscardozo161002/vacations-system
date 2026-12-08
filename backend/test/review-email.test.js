@@ -34,6 +34,9 @@ after(async () => {
 const call = (role, payload) =>
   server.inject({ method: 'POST', url: '/api/v1/notices', payload, headers: { authorization: `Bearer ${tokens[role]}` } });
 
+const resolve = (role, id, action) =>
+  server.inject({ method: 'POST', url: `/api/v1/notices/${id}/${action}`, headers: { authorization: `Bearer ${tokens[role]}` } });
+
 const notice = (employeeId, extra = {}) => ({
   employee_id: employeeId,
   reason_id: WORK_COMMISSION,
@@ -62,6 +65,31 @@ describe('Correo al revisar una solicitud nueva', () => {
     const res = await call('USER', notice(JUAN));
 
     assert.equal(res.statusCode, 201);
+    assert.equal(send.mock.callCount(), 0);
+  });
+
+  it('al aprobarla avisa al empleado que revise su permiso en PDF o pase a Recursos Humanos', async (t) => {
+    const { result: created } = await call('EMPLOYEE', notice(JUAN));
+    const send = t.mock.method(mailer, 'send', () => {});
+
+    const res = await resolve('USER', created.notice_id, 'approve');
+
+    assert.equal(res.statusCode, 200);
+    const mails = send.mock.calls.map((call) => call.arguments[0]);
+    assert.deepEqual(mails.map((mail) => mail.to), ['j.perez@jo.com.mx']);
+    assert.equal(mails[0].subject, 'Tu solicitud fue aprobada');
+    assert.match(mails[0].text, /Motivo: Comisión De Trabajo/);
+    assert.match(mails[0].text, /permiso en PDF/);
+    assert.match(mails[0].text, /área de Recursos Humanos a recogerlo/);
+  });
+
+  it('al rechazarla no manda correo', async (t) => {
+    const { result: created } = await call('EMPLOYEE', notice(JUAN));
+    const send = t.mock.method(mailer, 'send', () => {});
+
+    const res = await resolve('USER', created.notice_id, 'reject');
+
+    assert.equal(res.statusCode, 200);
     assert.equal(send.mock.callCount(), 0);
   });
 
