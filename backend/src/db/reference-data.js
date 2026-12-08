@@ -31,20 +31,28 @@ const INSERT_CURRENT_PERIOD_ENTITLEMENTS = `
   SELECT
       e.employee_id,
       y.year,
-      GREATEST(1, y.year - EXTRACT(YEAR FROM e.start_date)::int) AS years_of_service,
+      s.years,
       r.rule_id,
-      r.vacation_days,
+      COALESCE(listed.vacation_days, r.vacation_days),
       0,
       GREATEST((y.year || '-${PERIOD_START_MONTH_DAY}')::date, e.start_date),
       (y.year || '-${PERIOD_END_MONTH_DAY}')::date
   FROM employees e
   CROSS JOIN (SELECT EXTRACT(YEAR FROM CURRENT_DATE)::int AS year) y
+  LEFT JOIN jsonb_to_recordset(?::jsonb) AS listed(employee_number text, seniority_years int, vacation_days int)
+      ON listed.employee_number = e.employee_number
+  CROSS JOIN LATERAL (
+      SELECT COALESCE(listed.seniority_years, GREATEST(1, y.year - EXTRACT(YEAR FROM e.start_date)::int)) AS years
+  ) s
   JOIN vacation_accrual_rules r
-      ON GREATEST(1, y.year - EXTRACT(YEAR FROM e.start_date)::int) BETWEEN r.years_from AND COALESCE(r.years_to, 999)
+      ON s.years BETWEEN r.years_from AND COALESCE(r.years_to, 999)
      AND r.status = 'active'
      AND r.effective_year = (SELECT MAX(effective_year) FROM vacation_accrual_rules WHERE effective_year <= y.year)
   WHERE EXTRACT(YEAR FROM e.start_date)::int <= y.year
   ON CONFLICT (employee_id, period_year) DO NOTHING
 `;
 
-module.exports = { ACCRUAL_RULES, REASONS, INSERT_CURRENT_PERIOD_ENTITLEMENTS };
+const insertCurrentPeriodEntitlements = (knex, listedEmployees = []) =>
+  knex.raw(INSERT_CURRENT_PERIOD_ENTITLEMENTS, [JSON.stringify(listedEmployees)]);
+
+module.exports = { ACCRUAL_RULES, REASONS, insertCurrentPeriodEntitlements };
