@@ -66,6 +66,7 @@ export interface MyProfile {
 export interface MySummary {
   profile: MyProfile;
   balance: VacationEntitlement | null;
+  opens_on: string | null;
   requests: Notice[];
   notices: Notice[];
 }

@@ -55,7 +55,7 @@ export function EmployeeDashboard() {
           <CardHeader>
             <CardTitle>Mis días de vacaciones</CardTitle>
           </CardHeader>
-          <EmptyState message="Aún no tienes un periodo de vacaciones abierto. Los periodos abren el 1 de enero para quien ya tiene al menos un año de antigüedad en ese año; si crees que te corresponde uno, avisa a Recursos Humanos." />
+          <EmptyState message={`0 días disponibles. La apertura de tus vacaciones es el ${formatDate(summary.opens_on ?? '')}.`} />
         </Card>
       )}
 
@@ -63,7 +63,7 @@ export function EmployeeDashboard() {
         <Card className="mb-4">
           <CardHeader>
             <CardTitle>
-              Mis días de vacaciones — periodo {formatDate(balance.period_start)} – {formatDate(balance.period_end)}
+              Mis días de vacaciones - periodo {formatDate(balance.period_start)} – {formatDate(balance.period_end)}
             </CardTitle>
           </CardHeader>
           <KeyValueGrid className="mb-3">

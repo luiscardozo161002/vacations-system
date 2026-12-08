@@ -8,6 +8,7 @@ const path = require('path');
 const db = require('../src/db');
 const config = require('../src/config');
 const { loadBaseData } = require('../src/db/bootstrap');
+const { currentPeriod } = require('../src/lib/periods');
 const { createAdminAccount } = require('../src/db/accounts');
 
 const ROLLBACK = Symbol('rollback');
@@ -62,24 +63,20 @@ describe('Bootstrap de datos base', () => {
       });
     }));
 
-  it('usa la antigüedad y los días del archivo y calcula por ley a quien no los trae', () =>
+  it('abre el periodo de cada empleado en su último aniversario y no abre el de quien no cumple un año', () =>
     inEmptyDatabase(async (trx) => {
-      const listed = path.join(directory, 'listed.json');
-      fs.writeFileSync(listed, JSON.stringify([{ ...EMPLOYEES[0], seniority_years: 3, vacation_days: 16 }, EMPLOYEES[1]]));
+      const recent = path.join(directory, 'recent.json');
+      const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+      fs.writeFileSync(recent, JSON.stringify([EMPLOYEES[1], { ...EMPLOYEES[0], start_date: yesterday }]));
 
-      await loadBaseData(trx, { employeesFile: listed });
+      const inserted = await loadBaseData(trx, { employeesFile: recent });
 
-      const periods = await trx('vacation_entitlements as ve')
-        .join('employees as e', 'e.employee_id', 've.employee_id')
-        .join('vacation_accrual_rules as r', 'r.rule_id', 've.rule_id')
-        .orderBy('e.employee_number')
-        .select('e.employee_number', 've.years_of_service', 've.total_days', 'r.years_from');
+      const [period] = await trx('vacation_entitlements').select('years_of_service', 'period_start', 'period_end');
+      const expected = currentPeriod('2018-06-01', new Date().toISOString().slice(0, 10));
+      assert.equal(inserted.vacation_entitlements, 1);
       assert.deepEqual(
-        periods.map(({ employee_number, years_of_service, total_days, years_from }) => [employee_number, years_of_service, total_days, years_from]),
-        [
-          ['0001', 3, 16, 3],
-          ['0002', new Date().getFullYear() - 2018, 22, 6],
-        ]
+        [period.period_start, period.period_end, period.years_of_service],
+        [expected.start, expected.end, expected.yearsOfService]
       );
     }));
 

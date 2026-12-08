@@ -119,7 +119,7 @@ Cambiar o restablecer la contraseña invalida las sesiones de renovación anteri
 
 ### Notificaciones y documentos
 
-El empleado recibe avisos dentro del sistema cuando se resuelve una ausencia, cuando Recursos Humanos registra un aviso y cuando abre o está próximo a vencer su periodo. Recursos Humanos consulta las solicitudes pendientes de sus sedes.
+El empleado recibe avisos dentro del sistema cuando se resuelve una ausencia, cuando Recursos Humanos registra un aviso y cuando abre su periodo. Un mes antes de que venza el periodo, si aún tiene días, el empleado recibe un aviso en el sistema y un correo con los días que le quedan, y quien tiene a cargo su sede recibe el aviso en el sistema. El día de su cumpleaños el empleado recibe una felicitación en el sistema y por correo. Los correos automáticos piden no responderlos. Quien aún no cumple su primer año ve 0 días disponibles y la fecha de apertura de sus vacaciones. Recursos Humanos consulta las solicitudes pendientes de sus sedes.
 
 La entrega por correo es una capacidad pendiente. Su alcance y dependencias están en el [roadmap](ROADMAP.md#integraciones-y-puesta-en-operación).
 

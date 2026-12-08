@@ -1,8 +1,9 @@
-const { setInterval } = require('node:timers');
 const createServer = require('./server');
 const config = require('./config');
 const rollover = require('./plugins/vacation-entitlements/rollover');
+const birthdays = require('./plugins/employees/birthdays');
 const RateLimiter = require('./lib/rate-limiter');
+const { everyDay } = require('./lib/daily-schedule');
 
 const DAY_SECONDS = 24 * 60 * 60;
 
@@ -21,7 +22,7 @@ class Application {
 
   scheduleRollover() {
     this.runRollover();
-    setInterval(() => this.runRollover(), config.rollover.intervalMs);
+    everyDay(config.timeZone, () => this.runRollover());
   }
 
   async runRollover() {
@@ -31,6 +32,7 @@ class Application {
       console.log(
         `Periods ${date}: ${created} opened, ${expired} expired, ${cancelled_requests} requests cancelled, ${reminders} reminders, ${skipped.length} skipped`
       );
+      console.log(`Birthdays ${date}: ${await birthdays.run(date)} greeted`);
     } catch (err) {
       console.error('Could not generate the periods', err);
     }

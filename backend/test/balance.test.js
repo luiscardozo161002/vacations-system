@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const { setTimeout: wait } = require('node:timers/promises');
 const createServer = require('../src/server');
 const { holidaysOfYear } = require('../src/lib/holidays');
+const { openOrNextPeriod } = require('../src/lib/periods');
 const db = require('../src/db');
 const personalLeaveMigration = require('../src/db/migrations/20261204100000_personal_leave_does_not_discount');
 
@@ -246,26 +247,15 @@ describe('Reglas al crear', () => {
     assert.equal(res.result.error.code, 'INSUFFICIENT_BALANCE');
   });
 
-  it('un empleado de nuevo ingreso sí puede pedir vacaciones de su periodo', async () => {
-    await db('vacation_entitlements')
-      .where({ employee_id: NEW_HIRE })
-      .update({ period_start: db.raw("CURRENT_DATE - INTERVAL '30 days'"), period_end: db.raw("CURRENT_DATE + INTERVAL '300 days'") });
+  it('quien aún no cumple su primer año no puede pedir vacaciones y se le dice cuándo se abren', async () => {
+    const { start_date: hired } = await db('employees').where({ employee_id: NEW_HIRE }).first('start_date');
+    const opening = openOrNextPeriod(hired, hired).start.split('-').reverse().join('/');
 
     const res = await call('USER', 'POST', '/notices', { ...vacation(MONDAY), employee_id: NEW_HIRE });
 
-    assert.equal(res.statusCode, 201);
-    assert.equal(res.result.status, 'approved');
-  });
-
-  it('con el periodo vencido explica que el nuevo abre el 1 de enero', async () => {
-    await db('vacation_entitlements').where({ employee_id: EMPLOYEE }).update({ status: 'inactive' });
-
-    const res = await call('EMPLOYEE', 'POST', '/notices', vacation(MONDAY));
-    await db('vacation_entitlements').where({ employee_id: EMPLOYEE }).update({ status: 'active' });
-
     assert.equal(res.statusCode, 422);
     assert.equal(res.result.error.code, 'NO_ACTIVE_PERIOD');
-    assert.match(res.result.error.message, /1 de enero.*11 de diciembre/);
+    assert.ok(res.result.error.message.endsWith(`la apertura de las vacaciones es el ${opening}`));
   });
 
   it('con el periodo vencido un permiso que no es vacaciones sí se puede registrar', async () => {

@@ -180,7 +180,7 @@ describe('Eliminar y desactivar', () => {
     assert.deepEqual(names(await call('GET', '/employees?search=Prueba%20Eliminar&status=inactive')), ['Prueba Eliminar']);
 
     const users = await call('GET', '/users?status=inactive&pageSize=100');
-    assert.ok(users.result.data.some((user) => user.username === username));
+    assert.ok(!users.result.data.some((user) => user.username === username));
     assert.equal((await db('users').where('username', username).first()).status, 'inactive');
   });
 

@@ -3,7 +3,9 @@ const config = require('../config');
 const escapeHtml = (value) =>
   String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 
-const hoursLabel = (hours) => (hours === 1 ? '1 hora' : `${hours} horas`);
+const NO_REPLY_NOTE = 'Este correo es automático; por favor no lo respondas.';
+
+const hoursLabel =(hours) => (hours === 1 ? '1 hora' : `${hours} horas`);
 
 class EmailLayout {
   constructor(brand) {
@@ -15,6 +17,14 @@ class EmailLayout {
       return `<img src="${escapeHtml(company.logo)}" alt="${escapeHtml(company.name)}" width="56" height="56" style="display:block;width:56px;height:56px;border-radius:50%;background:#ffffff;object-fit:contain;">`;
     }
     return `<div style="width:56px;height:56px;border-radius:50%;background:${this.brand.accent};color:#ffffff;font:700 18px/56px Arial,sans-serif;text-align:center;letter-spacing:1px;">${escapeHtml(this.brand.badge)}</div>`;
+  }
+
+  button({ url, label }, accent) {
+    return `<a href="${escapeHtml(url)}" style="display:inline-block;padding:14px 32px;background:${accent};color:#ffffff;font-size:16px;font-weight:700;text-decoration:none;border-radius:6px;">${label}</a>
+        <p style="margin:28px 0 0;font-size:13px;line-height:1.6;color:#71717a;">
+          O copia y pega este enlace en tu navegador:<br>
+          <a href="${escapeHtml(url)}" style="color:#52525b;word-break:break-all;">${escapeHtml(url)}</a>
+        </p>`;
   }
 
   render({ company, title, intro, details = '', button, note }) {
@@ -41,11 +51,7 @@ class EmailLayout {
         <h1 style="margin:0 0 24px;font-size:26px;font-weight:400;">${title}</h1>
         <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:#52525b;">${intro}</p>
         ${details}
-        <a href="${escapeHtml(button.url)}" style="display:inline-block;padding:14px 32px;background:${accent};color:#ffffff;font-size:16px;font-weight:700;text-decoration:none;border-radius:6px;">${button.label}</a>
-        <p style="margin:28px 0 0;font-size:13px;line-height:1.6;color:#71717a;">
-          O copia y pega este enlace en tu navegador:<br>
-          <a href="${escapeHtml(button.url)}" style="color:#52525b;word-break:break-all;">${escapeHtml(button.url)}</a>
-        </p>
+        ${button ? this.button(button, accent) : ''}
         <p style="margin:24px 0 0;font-size:13px;color:#a1a1aa;">${note}</p>
       </td>
     </tr>
@@ -129,6 +135,67 @@ class Emails {
         ]),
         button: { label: 'Revisar solicitud', url: link },
         note: 'Solo recibes este aviso de los empleados de las sedes que tienes a cargo.',
+      }),
+    };
+  }
+
+  vacationExpiring({ to, employeeName, left, date, company, link }) {
+    return {
+      to,
+      subject: 'Tus vacaciones están por vencer',
+      text: [
+        `Hola ${employeeName},`,
+        '',
+        `Te quedan ${left} de vacaciones y vencen el ${date}. Lo que no uses se pierde.`,
+        '',
+        `Pide tus días aquí: ${link}`,
+        '',
+        NO_REPLY_NOTE,
+      ].join('\n'),
+      html: this.layout.render({
+        company,
+        title: 'Tus vacaciones están por vencer',
+        intro: `Hola <strong>${escapeHtml(employeeName)}</strong>, te quedan <strong>${escapeHtml(left)}</strong> de vacaciones y vencen el <strong>${escapeHtml(date)}</strong>. Lo que no uses se pierde.`,
+        button: { label: 'Pedir mis vacaciones', url: link },
+        note: NO_REPLY_NOTE,
+      }),
+    };
+  }
+
+  vacationOpened({ to, employeeName, days, start, end, company, link }) {
+    return {
+      to,
+      subject: 'Ya puedes usar tus vacaciones',
+      text: [
+        `Hola ${employeeName},`,
+        '',
+        `Hoy se abrió tu periodo de vacaciones: tienes ${days} del ${start} al ${end}.`,
+        '',
+        `Pide tus días aquí: ${link}`,
+        '',
+        NO_REPLY_NOTE,
+      ].join('\n'),
+      html: this.layout.render({
+        company,
+        title: 'Ya puedes usar tus vacaciones',
+        intro: `Hola <strong>${escapeHtml(employeeName)}</strong>, hoy se abrió tu periodo de vacaciones: tienes <strong>${escapeHtml(days)}</strong> del <strong>${escapeHtml(start)}</strong> al <strong>${escapeHtml(end)}</strong>.`,
+        button: { label: 'Pedir mis vacaciones', url: link },
+        note: NO_REPLY_NOTE,
+      }),
+    };
+  }
+
+  birthday({ to, employeeName, company }) {
+    const companyName = company?.name ?? this.systemName;
+    return {
+      to,
+      subject: '¡Feliz cumpleaños!',
+      text: [`¡Feliz cumpleaños, ${employeeName}!`, '', `De parte de ${companyName} te deseamos un día excelente.`, '', NO_REPLY_NOTE].join('\n'),
+      html: this.layout.render({
+        company,
+        title: `¡Feliz cumpleaños, ${escapeHtml(employeeName)}!`,
+        intro: `De parte de <strong>${escapeHtml(companyName)}</strong> te deseamos un día excelente.`,
+        note: NO_REPLY_NOTE,
       }),
     };
   }
