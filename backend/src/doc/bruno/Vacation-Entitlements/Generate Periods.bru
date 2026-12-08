@@ -23,9 +23,10 @@ body:json {
 docs {
   Solo Superusuario. Corre el cierre y apertura de periodos para la fecha indicada (por defecto hoy):
   - vence los periodos cuyo `period_end` ya paso (lo no usado se pierde);
-  - abre el periodo del año (1 de enero al 11 de diciembre) de cada empleado activo con al menos un año de antiguedad en ese año, con los dias de la regla de su antiguedad (año del periodo menos año de ingreso);
+  - abre el periodo del ultimo aniversario (del aniversario al dia anterior al siguiente) de cada empleado activo que ya cumplio un año, con los dias de la regla de su antiguedad; quien aun no cumple su primer año no recibe periodo;
   - cancela las solicitudes de Vacaciones pendientes de periodos anteriores;
-  - avisa al empleado cuando se abre su periodo y una semana antes de que venza.
+  - al abrir un periodo avisa al empleado (sistema y correo) y a quien tiene su sede a cargo (sistema);
+  - `REMINDER_DAYS` (30) dias antes de que venza, avisa al empleado (sistema y correo) y a quien tiene su sede a cargo (sistema).
 
-  Es idempotente: correrlo dos veces el mismo dia no duplica nada. El servidor lo corre solo al arrancar y cada 24 horas (excepto con `NODE_ENV=test`). Responde un resumen: `created`, `expired`, `cancelled_requests`, `reminders` y `skipped` con el motivo.
+  Es idempotente: correrlo dos veces el mismo dia no duplica nada. El servidor lo corre solo al arrancar y cada dia un segundo despues de la medianoche de `TIME_ZONE`, para que el periodo abra el dia exacto del aniversario (excepto con `NODE_ENV=test`). Responde un resumen: `created`, `expired`, `cancelled_requests`, `reminders` y `skipped` con el motivo.
 }

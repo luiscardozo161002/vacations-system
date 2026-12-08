@@ -102,6 +102,22 @@ describe('GET /dashboard/me', () => {
     assert.ok(res.result.notices.every((notice) => notice.employee_id === 1 && notice.kind === 'notice'));
   });
 
+  it('con un periodo abierto no trae fecha de apertura', async () => {
+    const res = await get('EMPLOYEE', '/dashboard/me');
+
+    assert.equal(res.result.opens_on, null);
+  });
+
+  it('sin periodo abierto trae la fecha en que se abren sus vacaciones', async () => {
+    await db('vacation_entitlements').where({ employee_id: 1 }).update({ status: 'inactive' });
+
+    const res = await get('EMPLOYEE', '/dashboard/me');
+    await db('vacation_entitlements').where({ employee_id: 1 }).update({ status: 'active' });
+
+    assert.equal(res.result.balance, null);
+    assert.match(res.result.opens_on, /^\d{4}-\d{2}-\d{2}$/);
+  });
+
   it('un usuario de RH con empleado vinculado solo ve lo suyo', async () => {
     const res = await get('USER', '/dashboard/me');
 

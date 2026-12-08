@@ -62,7 +62,7 @@ const EMPLOYEES = [
   { employee_id: 7, department_id: 5, shift_id: 2, employee_number: '0007', employee_name: 'Miguel Angel Flores', start_date: '2008-02-01', birth_date: '1976-12-27', status: 'active' },
   { employee_id: 8, department_id: 6, shift_id: 1, employee_number: '0008', employee_name: 'Patricia Vega Luna', start_date: '2002-11-01', birth_date: '1972-06-03', status: 'active' },
   { employee_id: 9, department_id: 7, shift_id: 2, employee_number: '0009', employee_name: 'Francisco Rojas Medina', start_date: '1998-04-01', birth_date: '1968-10-11', status: 'active' },
-  { employee_id: 10, department_id: 1, shift_id: 2, employee_number: '0010', employee_name: 'Daniela Castro Rios', start_date: '2026-02-01', birth_date: '2000-05-25', status: 'active' },
+  { employee_id: 10, department_id: 1, shift_id: 2, employee_number: '0010', employee_name: 'Daniela Castro Rios', start_date: new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10), birth_date: '2000-05-25', status: 'active' },
   { employee_id: 11, department_id: 1, shift_id: 2, employee_number: '0011', employee_name: 'Jorge Luis Navarro', start_date: '2020-01-15', birth_date: '1990-08-16', status: 'active' },
   { employee_id: 12, department_id: 2, shift_id: 2, employee_number: '0012', employee_name: 'Sofia Hernandez Paredes', start_date: '2015-07-01', birth_date: '1987-02-08', status: 'active' },
 ];

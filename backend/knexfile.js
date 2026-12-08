@@ -3,6 +3,9 @@ const config = require('./src/config');
 const settings = {
   client: 'pg',
   connection: config.db,
+  pool: {
+    afterCreate: (connection, done) => connection.query(`SET TIME ZONE '${config.timeZone}'`, done),
+  },
   migrations: {
     directory: './src/db/migrations',
   },

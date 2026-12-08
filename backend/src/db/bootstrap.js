@@ -1,5 +1,5 @@
 const { resetSequence } = require('./seed-helpers');
-const { ACCRUAL_RULES, REASONS, insertCurrentPeriodEntitlements } = require('./reference-data');
+const { ACCRUAL_RULES, REASONS, INSERT_CURRENT_PERIOD_ENTITLEMENTS } = require('./reference-data');
 const { COMPANIES, BRANCHES, SHIFTS, SHIFT_SCHEDULES, DEPARTMENTS, loadEmployees, toEmployee } = require('./organization-data');
 
 const BASE_TABLES = [
@@ -26,9 +26,8 @@ const loadBaseData = async (knex, { employeesFile }) => {
     if (key) await resetSequence(knex, table, key);
   }
 
-  const employees = loadEmployees(employeesFile);
-  inserted.employees = await insertMissing(knex, 'employees', employees.map(toEmployee));
-  inserted.vacation_entitlements = (await insertCurrentPeriodEntitlements(knex, employees)).rowCount;
+  inserted.employees = await insertMissing(knex, 'employees', loadEmployees(employeesFile).map(toEmployee));
+  inserted.vacation_entitlements = (await knex.raw(INSERT_CURRENT_PERIOD_ENTITLEMENTS)).rowCount;
 
   return inserted;
 };

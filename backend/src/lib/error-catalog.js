@@ -83,7 +83,7 @@ const DB_ERRORS = {
   role_permissions_permission_id_foreign: missingReference('INVALID_PERMISSION', 'El permiso no existe'),
   vacation_entitlements_employee_id_foreign: missingReference('INVALID_EMPLOYEE', 'El empleado no existe'),
   vacation_entitlements_rule_id_foreign: missingReference('INVALID_RULE', 'La regla de acumulación no existe'),
-  uq_vacation_entitlements: duplicate(
+  uq_vacation_entitlements_start: duplicate(
     'VACATION_ENTITLEMENT_EXISTS',
     'Ya existen días de vacaciones para ese empleado en ese periodo'
   ),

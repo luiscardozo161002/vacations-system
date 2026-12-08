@@ -9,12 +9,18 @@ const {
 } = require('../../lib/request-breakdown');
 const { EPSILON, toTotalHours, splitHours, describe } = require('../../lib/balance');
 const { holidaysBetween } = require('../../lib/holidays');
+const { openOrNextPeriod } = require('../../lib/periods');
 
 class NoticeBalance {
   findEmployee(trx, employeeId) {
     return trx('employees')
       .where('employee_id', employeeId)
-      .first('employee_id', 'shift_id');
+      .first(
+        'employee_id',
+        'shift_id',
+        trx.raw("to_char(start_date, 'YYYY-MM-DD') AS start_date"),
+        trx.raw("to_char(CURRENT_DATE, 'YYYY-MM-DD') AS today")
+      );
   }
 
   async findSchedule(trx, shiftId) {
@@ -80,11 +86,12 @@ class NoticeBalance {
     return { code, message };
   }
 
-  balanceProblem(entitlement, request, requested, available, dailyHours) {
+  balanceProblem(employee, entitlement, request, requested, available, dailyHours) {
     if (!entitlement) {
+      const opening = openOrNextPeriod(employee.start_date, employee.today).start;
       return this.problem(
         'NO_ACTIVE_PERIOD',
-        'No hay un periodo de vacaciones vigente: los periodos abren el 1 de enero y se pueden usar hasta el 11 de diciembre'
+        `Aún no hay días de vacaciones disponibles: la apertura de las vacaciones es el ${opening.split('-').reverse().join('/')}`
       );
     }
     if (request.absence_start_date < entitlement.period_start || request.absence_end_date > entitlement.period_end) {
@@ -157,7 +164,7 @@ class NoticeBalance {
     }
 
     const available = this.availableHours(entitlement, dailyHours);
-    const error = this.balanceProblem(entitlement, request, requested, available, dailyHours);
+    const error = this.balanceProblem(employee, entitlement, request, requested, available, dailyHours);
 
     return {
       breakdown,

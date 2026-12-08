@@ -4,8 +4,6 @@
     "employee_name": "NOMBRE APELLIDO APELLIDO",
     "branch": "Campeche",
     "start_date": "2020-01-15",
-    "birth_date": "1990-05-20",
-    "seniority_years": 6,
-    "vacation_days": 22
+    "birth_date": "1990-05-20"
   }
 ]

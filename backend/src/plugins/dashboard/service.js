@@ -6,6 +6,7 @@ const notices = require('../notices/service');
 const entitlements = require('../vacation-entitlements/service');
 const { holidaysBetween } = require('../../lib/holidays');
 const { DEFAULT_WORKING_WEEKDAYS } = require('../../lib/request-breakdown');
+const { openOrNextPeriod } = require('../../lib/periods');
 
 const { upcomingDays, listLimit, myListLimit, monthsBack: MONTHS_BACK } = config.dashboard;
 const TODAY = db.raw('CURRENT_DATE');
@@ -185,16 +186,19 @@ class DashboardService {
 
     const own = new DataScope({ role: config.roles.employee, branchIds: [], employeeId: scope.employeeId });
     const recent = { sort: '-request_date', page: 1, pageSize: myListLimit };
-    const [profile, balances, requests, registered] = await Promise.all([
+    const [profile, balances, requests, registered, { today }] = await Promise.all([
       this.findMyProfile(scope.employeeId),
       this.entitlements.list({ status: 'active', page: 1, pageSize: 1, sort: '-period_start' }, own),
       this.notices.list({ ...recent, kind: 'request' }, own),
       this.notices.list({ ...recent, kind: 'notice' }, own),
+      db.first(db.raw("to_char(CURRENT_DATE, 'YYYY-MM-DD') AS today")),
     ]);
+    const balance = balances.data[0] ?? null;
 
     return {
       profile,
-      balance: balances.data[0] ?? null,
+      balance,
+      opens_on: balance ? null : openOrNextPeriod(profile.start_date, today).start,
       requests: requests.data,
       notices: registered.data,
     };

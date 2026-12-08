@@ -77,8 +77,7 @@ const schema = Joi.object({
   EMPLOYEE_NUMBER_LENGTH: GenericValidation.positive(4),
   EMPLOYEE_MIN_AGE: GenericValidation.positive(15),
   EMPLOYEE_MAX_AGE: GenericValidation.positive(100),
-  REMINDER_DAYS: GenericValidation.positive(7),
-  ROLLOVER_INTERVAL_HOURS: GenericValidation.positive(24).max(500),
+  REMINDER_DAYS: GenericValidation.positive(30),
   FIRST_TRANSFER_YEAR: GenericValidation.positive(2024),
   TRANSFER_EVERY_YEARS: GenericValidation.positive(6),
 
@@ -214,7 +213,6 @@ module.exports = {
     minAge: vars.EMPLOYEE_MIN_AGE,
     maxAge: vars.EMPLOYEE_MAX_AGE,
   },
-  rollover: { intervalMs: vars.ROLLOVER_INTERVAL_HOURS * HOUR_MS },
   holidays: {
     firstTransferYear: vars.FIRST_TRANSFER_YEAR,
     transferEveryYears: vars.TRANSFER_EVERY_YEARS,

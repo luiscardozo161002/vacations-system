@@ -1,5 +1,6 @@
 const CrudRepository = require('../../lib/crud/crud-repository');
 const db = require('../../db');
+const config = require('../../config');
 const User = require('./model');
 const { SAFE_COLUMNS } = require('./fields');
 const { whereAnyOf } = require('../../lib/list-query');
@@ -12,6 +13,7 @@ class UserRepository extends CrudRepository {
   }
 
   applyFilters(query, filters) {
+    query.whereNotIn('role_id', db('roles').where('role_code', config.roles.employee).select('role_id'));
     whereAnyOf(query, 'role_id', filters.role_id);
     if (filters.employee_id !== undefined) query.where('employee_id', filters.employee_id);
     return super.applyFilters(query, filters);

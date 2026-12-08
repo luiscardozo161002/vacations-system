@@ -3,8 +3,9 @@ const config = require('../../config');
 const DataScope = require('../../lib/data-scope');
 const { currentPeriod } = require('../../lib/periods');
 const { describe: describeTime } = require('../../lib/balance');
-const notifier = require('../../lib/notify');
 const entitlements = require('./service');
+const expirationReminder = require('./expiration-reminder');
+const openingNotice = require('./opening-notice');
 
 const SYSTEM_SCOPE = new DataScope({ role: config.roles.global, branchIds: [], employeeId: 0 });
 
@@ -35,11 +36,10 @@ class VacationRollover {
       .update({ status: 'cancelled' });
   }
 
-  async openPeriod(employee, period) {
+  async openPeriod(employee, period, announce) {
     const year = Number(period.start.slice(0, 4));
     const existing = await db('vacation_entitlements')
-      .where('employee_id', employee.employee_id)
-      .where((same) => same.where('period_start', period.start).orWhere('period_year', year))
+      .where({ employee_id: employee.employee_id, period_start: period.start })
       .first('entitlement_id');
     if (existing) return { entitlementId: existing.entitlement_id, created: false };
 
@@ -60,32 +60,17 @@ class VacationRollover {
       })
       .returning('entitlement_id');
 
-    if (employee.user_id) {
-      await notifier.send({
-        user_id: employee.user_id,
-        kind: 'period_opened',
-        reference: period.start,
-        title: 'Se abrió tu nuevo periodo de vacaciones',
-        body: `Del ${notifier.shortDate(period.start)} al ${notifier.shortDate(period.end)} tienes ${rule.vacation_days} días por ${period.yearsOfService} años de antigüedad.`,
-        link: '/dias',
-      });
-    }
+    if (announce) await openingNotice.announce(employee, period, `${rule.vacation_days} días`);
     return { entitlementId: row.entitlement_id, created: true };
   }
 
   async remindExpiration(employee, period, entitlementId, date) {
-    if (!employee.user_id || date < period.reminderFrom) return false;
+    if (date < period.reminderFrom) return false;
 
     const { available } = await this.entitlements.findById(entitlementId, SYSTEM_SCOPE);
-    const inserted = await notifier.send({
-      user_id: employee.user_id,
-      kind: 'period_expiring',
-      reference: period.end,
-      title: 'Tus vacaciones están por vencer',
-      body: `Te quedan ${describeTime(available)} y vencen el ${notifier.shortDate(period.end)}. Lo que no uses se pierde.`,
-      link: '/solicitudes',
-    });
-    return inserted.length > 0;
+    if (available.days === 0 && available.hours === 0) return false;
+
+    return expirationReminder.remind(employee, { left: describeTime(available), end: period.end });
   }
 
   findActiveEmployees(employeeId) {
@@ -94,22 +79,21 @@ class VacationRollover {
       .where('e.status', 'active')
       .modify((query) => employeeId && query.where('e.employee_id', employeeId))
       .orderBy('e.employee_id')
-      .select('e.employee_id', 'e.employee_name', 'e.start_date', 'u.user_id');
+      .select('e.employee_id', 'e.employee_name', 'e.start_date', 'u.user_id', 'u.email');
   }
 
   async openFor(employeeId) {
     const [employee] = await this.findActiveEmployees(employeeId);
-    if (employee) await this.processEmployee(employee, await this.today(), { cancelled_requests: 0, created: 0, reminders: 0 });
+    if (employee) await this.processEmployee(employee, await this.today(), { cancelled_requests: 0, created: 0, reminders: 0 }, false);
   }
 
-  async processEmployee(employee, day, summary) {
+  async processEmployee(employee, day, summary, announce = true) {
     const period = currentPeriod(employee.start_date, day);
-    if (!period) return 'Su ingreso es posterior al año del periodo';
-    if (day > period.end) return null;
+    if (!period) return null;
 
     summary.cancelled_requests += await this.cancelOldPendingRequests(employee.employee_id, period.start);
 
-    const opened = await this.openPeriod(employee, period);
+    const opened = await this.openPeriod(employee, period, announce);
     if (opened.skipped) return opened.skipped;
 
     if (opened.created) summary.created += 1;
