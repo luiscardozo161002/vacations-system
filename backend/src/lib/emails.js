@@ -139,6 +139,40 @@ class Emails {
     };
   }
 
+  requestApproved({ to, employeeName, reason, range, amount, company, link }) {
+    const pickup = 'También puedes pasar al área de Recursos Humanos a recogerlo.';
+    return {
+      to,
+      subject: 'Tu solicitud fue aprobada',
+      text: [
+        `Hola ${employeeName},`,
+        '',
+        'Tu solicitud de aviso de ausencia fue aprobada:',
+        '',
+        `Motivo: ${reason}`,
+        `Fechas: ${range}`,
+        `Tiempo: ${amount}`,
+        '',
+        `Revisa tu permiso en PDF en la plataforma: ${link}`,
+        pickup,
+        '',
+        NO_REPLY_NOTE,
+      ].join('\n'),
+      html: this.layout.render({
+        company,
+        title: 'Tu solicitud fue aprobada',
+        intro: `Hola <strong>${escapeHtml(employeeName)}</strong>, tu solicitud de aviso de ausencia fue aprobada. Revisa tu permiso en PDF en la plataforma. ${pickup}`,
+        details: this.credentials([
+          ['Motivo', reason],
+          ['Fechas', range],
+          ['Tiempo', amount],
+        ]),
+        button: { label: 'Ver mi permiso', url: link },
+        note: NO_REPLY_NOTE,
+      }),
+    };
+  }
+
   vacationExpiring({ to, employeeName, left, date, company, link }) {
     return {
       to,
