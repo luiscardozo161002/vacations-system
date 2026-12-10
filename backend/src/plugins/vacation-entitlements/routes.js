@@ -43,5 +43,5 @@ module.exports = new VacationEntitlementRoutes({
   },
   schemas,
   service,
-  audit: { entity: 'vacation_entitlement', events: { generate: 'PERIODS_GENERATED' } },
+  audit: { entity: 'vacation_entitlement', events: { generate: 'PERIODS_GENERATED', update: 'BALANCE_ADJUSTED' } },
 }).plugin();

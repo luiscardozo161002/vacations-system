@@ -111,22 +111,22 @@ export function EmployeeForm({ employee, departments, shifts, onClose, onSaved }
     submit(async () => {
       if (employee) {
         await sdk.employees.update(employee.employee_id, payload);
-        onSaved('Empleado actualizado.');
+        onSaved('Trabajador actualizado.');
       } else {
         const email = form.email.trim();
         const created = await sdk.employees.create(email ? { ...payload, email } : payload);
         const access = created.account
           ? { employee_name: created.employee_name, account: created.account, email_sent: created.email_sent ?? false }
           : undefined;
-        onSaved('Empleado creado.', access);
+        onSaved('Trabajador creado.', access);
       }
     });
   };
 
   return (
     <FormDrawer
-      title={employee ? 'Editar empleado' : 'Nuevo empleado'}
-      submitLabel={employee ? 'Guardar cambios' : 'Crear empleado'}
+      title={employee ? 'Editar trabajador' : 'Nuevo trabajador'}
+      submitLabel={employee ? 'Guardar cambios' : 'Crear trabajador'}
       submitting={submitting}
       submitDisabled={Boolean(employee) && !changed}
       error={error}
@@ -150,7 +150,7 @@ export function EmployeeForm({ employee, departments, shifts, onClose, onSaved }
       />
       <TextField
         id="f-number"
-        label="Número de empleado"
+        label="Número de trabajador"
         value={form.employee_number}
         onChange={(value) => setField('employee_number', cleanNumber(value))}
         placeholder="0000"

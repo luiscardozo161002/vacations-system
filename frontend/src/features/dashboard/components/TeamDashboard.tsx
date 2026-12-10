@@ -49,7 +49,7 @@ export function TeamDashboard({ firstName, allBranches }: TeamDashboardProps) {
         <StatCard
           tone="blue"
           icon="users"
-          label="Empleados activos"
+          label="Trabajadores activos"
           value={summary?.active_employees ?? '—'}
           delta={allBranches ? 'En todas las sedes' : 'En tus sedes'}
         />

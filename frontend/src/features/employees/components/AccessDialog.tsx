@@ -18,7 +18,7 @@ export function AccessDialog({ access, onClose }: AccessDialogProps) {
 
   return (
     <Dialog
-      title="Acceso del empleado"
+      title="Acceso del trabajador"
       onClose={onClose}
       footer={
         <Button onClick={onClose} data-autofocus>

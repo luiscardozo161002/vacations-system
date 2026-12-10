@@ -119,7 +119,7 @@ export function AbsenceForm({ title, submitLabel, reasons, employee, employees =
 
   const handleSubmit = () => {
     if (!input) {
-      setError('Selecciona un empleado válido de la lista.');
+      setError('Selecciona un trabajador válido de la lista.');
       return;
     }
     if (preview?.error) {
@@ -139,9 +139,9 @@ export function AbsenceForm({ title, submitLabel, reasons, employee, employees =
   const partialHint = !form.partial
     ? null
     : !form.employee_id
-      ? 'Elige un empleado para ver su horario.'
+      ? 'Elige un trabajador para ver su horario.'
       : preview && !workHours
-        ? 'Ese día no es laborable para el turno del empleado.'
+        ? 'Ese día no es laborable para el turno del trabajador.'
         : preview && !hours
           ? 'Ese día ya no tiene horas libres: las del turno están cubiertas por otros avisos.'
           : null;
@@ -156,7 +156,7 @@ export function AbsenceForm({ title, submitLabel, reasons, employee, employees =
       onClose={onClose}
       onSubmit={handleSubmit}
     >
-      <FormField label="Empleado" htmlFor="af-employee">
+      <FormField label="Trabajador" htmlFor="af-employee">
         {employee ? (
           <Input id="af-employee" value={employee.employee_name} disabled />
         ) : (
@@ -165,7 +165,7 @@ export function AbsenceForm({ title, submitLabel, reasons, employee, employees =
             options={employeeOptions}
             value={form.employee_id}
             onChange={(value) => setValue('employee_id', value)}
-            placeholder="Buscar empleado por número o nombre..."
+            placeholder="Buscar trabajador por número o nombre..."
             fullWidth
           />
         )}
@@ -213,9 +213,9 @@ export function AbsenceForm({ title, submitLabel, reasons, employee, employees =
       <BreakdownBox
         preview={input ? preview : null}
         verb={employee ? 'Vas a tomar' : 'Va a tomar'}
-        placeholder="Selecciona empleado, motivo y fechas para ver el cálculo."
+        placeholder="Selecciona trabajador, motivo y fechas para ver el cálculo."
       />
-      <FormField label="Comentarios" htmlFor="af-remarks">
+      <FormField label="Observaciones" htmlFor="af-remarks">
         <Textarea
           id="af-remarks"
           rows={3}

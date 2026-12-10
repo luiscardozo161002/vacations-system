@@ -1,8 +1,7 @@
 const PDFDocument = require('pdfkit');
 const config = require('../../config');
-const publicFetch = require('../../lib/public-fetch');
 
-const { defaultPhone, managerName, logoTimeoutMs, logoMaxBytes } = config.pdf;
+const { defaultPhone, managerName } = config.pdf;
 const PAGE = { width: 612, left: 40, right: 572 };
 const COPY_HEIGHT = 362;
 const MONTHS = [
@@ -21,10 +20,6 @@ const MONTHS = [
 ];
 
 class NoticePdf {
-  constructor() {
-    this.logos = new Map();
-  }
-
   static longDate(iso, capitalized = false) {
     const [year, month, day] = iso.slice(0, 10).split('-');
     const name = MONTHS[Number(month) - 1];
@@ -60,18 +55,6 @@ class NoticePdf {
     return lines;
   }
 
-  async loadLogo(url) {
-    if (!url || config.env === 'test') return null;
-    if (this.logos.has(url)) return this.logos.get(url);
-    try {
-      const logo = await publicFetch.image(url, { timeoutMs: logoTimeoutMs, maxBytes: logoMaxBytes });
-      this.logos.set(url, logo);
-      return logo;
-    } catch {
-      return null;
-    }
-  }
-
   box(doc, x, y, width, height, text, options = {}) {
     doc.rect(x, y, width, height).lineWidth(0.8).stroke();
     if (text) {
@@ -86,8 +69,8 @@ class NoticePdf {
     return doc.font('Helvetica-Bold').fontSize(8).text(text, x, y, { lineBreak: false });
   }
 
-  drawHeader(doc, company, logo, top) {
-    if (logo) doc.image(logo, PAGE.left, top + 4, { fit: [64, 64] });
+  drawHeader(doc, company, top) {
+    if (company.logo_data) doc.image(company.logo_data, PAGE.left, top + 4, { fit: [64, 64] });
     const headerX = PAGE.left + 74;
     const headerWidth = PAGE.right - headerX;
     doc
@@ -118,10 +101,10 @@ class NoticePdf {
   }
 
   drawCopy(doc, data, top) {
-    const { notice, company, balance, logo } = data;
+    const { notice, company, balance } = data;
     const { longDate } = NoticePdf;
 
-    this.drawHeader(doc, company, logo, top);
+    this.drawHeader(doc, company, top);
 
     doc.font('Helvetica-Bold').fontSize(13).text('AVISO DE AUSENCIA', PAGE.left, top + 66, { width: 420, align: 'center' });
     doc.text(`NO.  ${notice.notice_id}`, 440, top + 66, { lineBreak: false });
@@ -170,7 +153,6 @@ class NoticePdf {
   }
 
   async render(data) {
-    const logo = await this.loadLogo(data.company.logo);
     const doc = new PDFDocument({
       size: 'LETTER',
       margin: 0,
@@ -180,7 +162,7 @@ class NoticePdf {
     doc.on('data', (chunk) => chunks.push(chunk));
     const finished = new Promise((resolve) => doc.on('end', resolve));
 
-    this.drawCopy(doc, { ...data, logo }, 24);
+    this.drawCopy(doc, data, 24);
     doc
       .moveTo(PAGE.left - 10, 24 + COPY_HEIGHT + 6)
       .lineTo(PAGE.right + 10, 24 + COPY_HEIGHT + 6)
@@ -188,7 +170,7 @@ class NoticePdf {
       .lineWidth(0.6)
       .stroke()
       .undash();
-    this.drawCopy(doc, { ...data, logo }, 24 + COPY_HEIGHT + 18);
+    this.drawCopy(doc, data, 24 + COPY_HEIGHT + 18);
 
     doc.end();
     await finished;

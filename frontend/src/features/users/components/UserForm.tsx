@@ -55,7 +55,7 @@ export function UserForm({ roles, onClose, onSaved }: UserFormProps) {
       />
       <p className="text-[12.5px] text-muted">
         Enviaremos al correo una contraseña temporal; la persona deberá cambiarla al entrar. Aquí se crean cuentas
-        administrativas. Las cuentas de empleado se crean desde Empleados, con «Crear acceso».
+        administrativas. Las cuentas de trabajador se crean desde Trabajadores, con «Crear acceso».
       </p>
     </FormDrawer>
   );

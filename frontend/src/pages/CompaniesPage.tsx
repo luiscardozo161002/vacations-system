@@ -37,7 +37,7 @@ import { Tab, TabList, TabPanel, Tabs } from '../components/molecules/Tabs';
 const TABS = [
   { id: 'datos', label: 'Datos de empresa' },
   { id: 'sucursales', label: 'Sucursales' },
-  { id: 'empleados', label: 'Empleados' },
+  { id: 'empleados', label: 'Trabajadores' },
 ];
 
 const STATUS_OPTIONS = [
@@ -184,7 +184,7 @@ function CompanyBranches({ companyId, status, canEdit, canManage, isGlobal, onCr
                 {branch.company_folio}
               </ColorBadge>
             </div>
-            <KeyValue label="Empleados">{branch.active_employees}</KeyValue>
+            <KeyValue label="Trabajadores">{branch.active_employees}</KeyValue>
           </Card>
         ))}
       </Grid>
@@ -222,7 +222,7 @@ function CompanyEmployees({ companyId, departments }: { companyId: number; depar
       page={page}
       onPageChange={setPage}
       loading={loading}
-      emptyMessage={error ?? 'No hay empleados en esta empresa.'}
+      emptyMessage={error ?? 'No hay trabajadores en esta empresa.'}
     />
   );
 }

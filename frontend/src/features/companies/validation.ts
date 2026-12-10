@@ -7,6 +7,8 @@ export const RFC_MAX = 13;
 export const CODE_MAX = 20;
 export const BRANCH_NAME_MIN = 2;
 export const BRANCH_NAME_MAX = 100;
+export const LOGO_MAX_BYTES = 1048576;
+export const LOGO_TYPES = ['image/png', 'image/jpeg'];
 
 const FOLIO_PATTERN = /^[A-Z0-9]{2,15}$/;
 const RFC_PATTERN = /^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/;
@@ -18,7 +20,6 @@ export interface CompanyValues {
   rfc: string;
   phone_number: string;
   location: string;
-  logo: string;
   color: string | null;
 }
 
@@ -29,7 +30,7 @@ export interface BranchValues {
   color: string | null;
 }
 
-export type CompanyErrors = Partial<Record<keyof CompanyValues, string>>;
+export type CompanyErrors = Partial<Record<keyof CompanyValues | 'logo', string>>;
 export type BranchErrors = Partial<Record<keyof BranchValues, string>>;
 
 export const cleanFolio = (value: string) => value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, FOLIO_MAX);
@@ -52,18 +53,6 @@ const validRfc = (value: string) => {
   if (value && !RFC_PATTERN.test(value)) return 'El RFC no es válido, por ejemplo THH981218DS0 (3 o 4 letras, 6 dígitos y 3 caracteres)';
 };
 
-const validLogo = (value: string) => {
-  const logo = value.trim();
-  if (!logo) return undefined;
-  if (logo.length > TEXT_MAX) return `El logotipo admite máximo ${TEXT_MAX} caracteres`;
-  try {
-    const url = new URL(logo);
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('protocol');
-  } catch {
-    return 'El logotipo debe ser una dirección web que empiece con http:// o https://';
-  }
-};
-
 const compact = <T extends object>(errors: T) => Object.fromEntries(Object.entries(errors).filter(([, message]) => message)) as T;
 
 export const validateCompany = (values: CompanyValues): CompanyErrors =>
@@ -73,8 +62,13 @@ export const validateCompany = (values: CompanyValues): CompanyErrors =>
     rfc: validRfc(values.rfc),
     phone_number: values.phone_number.length > PHONE_MAX ? `El teléfono admite máximo ${PHONE_MAX} caracteres` : undefined,
     location: values.location.length > TEXT_MAX ? `La dirección admite máximo ${TEXT_MAX} caracteres` : undefined,
-    logo: validLogo(values.logo),
   });
+
+export const validateLogoFile = (file: File | null): string | undefined => {
+  if (!file) return undefined;
+  if (!LOGO_TYPES.includes(file.type)) return 'El logotipo debe ser una imagen PNG o JPG';
+  if (file.size > LOGO_MAX_BYTES) return 'El logotipo pesa más de 1 MB; elige una imagen más ligera';
+};
 
 export const validateBranch = (values: BranchValues): BranchErrors => {
   const name = values.branch_name.trim();

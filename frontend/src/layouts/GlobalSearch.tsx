@@ -63,8 +63,8 @@ export function GlobalSearch() {
       wrapperRef={wrapRef}
       wrapperClassName="hidden w-[380px] wide:flex"
       id="global-search-input"
-      aria-label="Buscar empleados"
-      placeholder="Buscar empleados por nombre o número..."
+      aria-label="Buscar trabajadores"
+      placeholder="Buscar trabajadores por nombre o número..."
       autoComplete="off"
       value={query}
       onChange={(e) => change(e.target.value)}

@@ -43,8 +43,11 @@ describe('GET /employees/export', () => {
     assert.match(res.headers['content-type'], /^text\/csv/);
     assert.match(res.headers['content-disposition'], /attachment; filename="empleados-\d{4}-\d{2}-\d{2}\.csv"/);
     assert.ok(res.payload.startsWith('\uFEFF'));
-    assert.equal(rows[0], '"Número","Nombre","Sede","Departamento","Turno","Fecha de ingreso","Fecha de nacimiento","Correo","Estado"');
-    assert.ok(rows.slice(1).every((row) => row.includes('"JOR_CAMP"')));
+    assert.equal(
+      rows[0],
+      '"NÚMERO DE TRABAJADOR","NOMBRE COMPLETO","SEDE","FECHA DE INGRESO","FECHA DE NACIMIENTO","CORREO","ANTIGÜEDAD","EDAD","DÍAS OTORGADOS","DÍAS USADOS","DÍAS DISPONIBLES","HORAS USADAS","HORAS DISPONIBLES","ESTADO"'
+    );
+    assert.ok(rows.slice(1).every((row) => row.includes('"JO CAMPECHE"')));
     assert.ok(!res.payload.includes('Laura Sanchez Ortiz'));
   });
 
@@ -52,7 +55,21 @@ describe('GET /employees/export', () => {
     const rows = lines(await download('SUPERUSER', '?search=perez&status=active'));
 
     assert.equal(rows.length, 2);
-    assert.match(rows[1], /^"0001","Juan Perez Lopez","JOR_CAMP","Explotacion","Operaciones","\d{2}\/\d{2}\/\d{4}","14\/03\/1992","j.perez@jo.com.mx","Activo"$/);
+    assert.match(
+      rows[1],
+      /^"0001","Juan Perez Lopez","JO CAMPECHE","\d{2}\/\d{2}\/\d{4}","14\/03\/1992","j.perez@jo.com.mx","[^"]+","\d+","\d*","\d*","\d*","\d*","\d*","Activo"$/
+    );
+  });
+
+  it('trae los días y horas del periodo vigente', async () => {
+    const entitlement = await db('vacation_entitlements as v')
+      .join('employees as e', 'e.employee_id', 'v.employee_id')
+      .where({ 'e.employee_number': '0001', 'v.status': 'active' })
+      .whereRaw('CURRENT_DATE BETWEEN v.period_start AND v.period_end')
+      .first('v.total_days');
+    const columns = lines(await download('SUPERUSER', '?search=perez&status=active'))[1].split('","');
+
+    assert.equal(columns[8], String(entitlement.total_days));
   });
 
   it('queda en la auditoría con los filtros usados', async () => {

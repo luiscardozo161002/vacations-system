@@ -28,6 +28,7 @@ const schema = Joi.object({
   RESEND_API_URL: GenericValidation.text('https://api.resend.com/emails'),
   RESEND_API_KEY: Joi.string().trim().when('MAIL_DRIVER', { is: 'resend', then: Joi.required(), otherwise: Joi.optional() }),
   FRONTEND_URL: GenericValidation.text('http://localhost:5173'),
+  PUBLIC_API_URL: GenericValidation.text('http://localhost:3000'),
   PASSWORD_RESET_PATH: GenericValidation.text('/restablecer-contrasena'),
   APP_NAME: GenericValidation.text('Sistema de Vacaciones'),
   API_DOCS_TITLE: GenericValidation.text('API Documentation System Vacation Management'),
@@ -39,6 +40,7 @@ const schema = Joi.object({
   SEED_USER_USERNAME: Joi.string().trim().empty(''),
   SEED_USER_EMAIL: Joi.string().trim().email().empty(''),
   SEED_EMPLOYEES_FILE: GenericValidation.text('src/db/seed-data/jo-employees.json'),
+  SEED_NOTICES_FILE: GenericValidation.text('src/db/seed-data/jo-notices.json'),
   MAX_FAILED_LOGIN_ATTEMPTS: GenericValidation.positive(5),
   LOCKOUT_MINUTES: GenericValidation.positive(15),
   MAX_FAILED_LOGINS_PER_IP: GenericValidation.positive(20),
@@ -99,8 +101,7 @@ const schema = Joi.object({
   TIME_ZONE: GenericValidation.timeZone('America/Mexico_City'),
   PDF_DEFAULT_PHONE: GenericValidation.text(''),
   PDF_MANAGER_NAME: GenericValidation.text('RECURSOS HUMANOS'),
-  PDF_LOGO_TIMEOUT_MS: GenericValidation.positive(3000),
-  PDF_LOGO_MAX_BYTES: GenericValidation.positive(1048576),
+  COMPANY_LOGO_MAX_BYTES: GenericValidation.positive(1048576),
 
   CSV_INCLUDE_BOM: GenericValidation.flag(true),
   INVALID_JSON_MESSAGE: GenericValidation.text('Invalid request payload JSON format'),
@@ -120,6 +121,7 @@ const productionProblems = (values, env) =>
     !env.DB_PASSWORD && 'DB_PASSWORD is required',
     PLACEHOLDER_SECRET.test(values.JWT_SECRET) && 'JWT_SECRET looks like a placeholder; use a random value',
     !env.FRONTEND_URL?.startsWith('https://') && 'FRONTEND_URL must be the public https address of the web app',
+    !env.PUBLIC_API_URL?.startsWith('https://') && 'PUBLIC_API_URL must be the public https address of the API',
     !(env.CORS_ORIGINS && values.CORS_ORIGINS.every((origin) => HTTPS_ORIGIN.test(origin))) &&
       'CORS_ORIGINS must list the https origins of the web app, without wildcards',
     values.MAIL_DRIVER !== 'resend' && 'MAIL_DRIVER must be resend, otherwise no email is delivered',
@@ -164,7 +166,7 @@ module.exports = {
   proxy: { trusted: vars.TRUSTED_PROXIES, ipv4Mapped: vars.IPV4_MAPPED },
   cors: { origins: vars.CORS_ORIGINS },
   cookies: { sameSite: vars.COOKIE_SAME_SITE, secure: vars.NODE_ENV === 'production' },
-  app: { name: vars.APP_NAME, docsTitle: vars.API_DOCS_TITLE, docsEnabled: vars.API_DOCS_ENABLED },
+  app: { name: vars.APP_NAME, docsTitle: vars.API_DOCS_TITLE, docsEnabled: vars.API_DOCS_ENABLED, publicUrl: vars.PUBLIC_API_URL.replace(/\/+$/, '') },
   log: { level: vars.LOG_LEVEL ?? LOG_LEVELS[vars.NODE_ENV] ?? 'debug' },
   mail: {
     driver: vars.MAIL_DRIVER,
@@ -181,6 +183,7 @@ module.exports = {
     superuser: { username: vars.SEED_SUPERUSER_USERNAME, email: vars.SEED_SUPERUSER_EMAIL },
     user: { username: vars.SEED_USER_USERNAME, email: vars.SEED_USER_EMAIL },
     employeesFile: vars.SEED_EMPLOYEES_FILE,
+    noticesFile: vars.SEED_NOTICES_FILE,
   },
   audit: {
     secretFields: vars.SECRET_FIELDS,
@@ -243,9 +246,8 @@ module.exports = {
   pdf: {
     defaultPhone: vars.PDF_DEFAULT_PHONE,
     managerName: vars.PDF_MANAGER_NAME,
-    logoTimeoutMs: vars.PDF_LOGO_TIMEOUT_MS,
-    logoMaxBytes: vars.PDF_LOGO_MAX_BYTES,
   },
+  company: { logoMaxBytes: vars.COMPANY_LOGO_MAX_BYTES },
   csv: { bom: vars.CSV_INCLUDE_BOM ? '﻿' : '' },
   errors: { invalidJsonMessage: vars.INVALID_JSON_MESSAGE },
   time: { dayMs: 24 * HOUR_MS },

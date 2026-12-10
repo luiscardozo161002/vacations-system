@@ -4,7 +4,7 @@ const repository = require('./repository');
 const { AppError } = require('../../lib/app-error');
 const { EDITABLE_FIELDS } = require('./fields');
 const employeeDetails = require('../../lib/employee-details');
-const { toTotalHours, splitHours } = require('../../lib/balance');
+const { EPSILON, toTotalHours, splitHours } = require('../../lib/balance');
 
 class VacationEntitlementService extends CrudService {
   async list(filters, scope) {
@@ -23,7 +23,17 @@ class VacationEntitlementService extends CrudService {
 
   async update(id, data, scope) {
     await this.checkReferences(data, scope);
+    await this.checkUsage(id, data, scope);
     return this.describe(await super.update(id, data, scope));
+  }
+
+  async checkUsage(id, data, scope) {
+    const current = await super.findById(id, scope);
+    const { total_days: total, used_days: days, used_hours: hours } = { ...current, ...data };
+    const dailyHours = (await employeeDetails.find([current.employee_id])).get(current.employee_id).daily_hours;
+    if (toTotalHours(days, hours, dailyHours) > total * dailyHours + EPSILON) {
+      throw new AppError('INVALID_BALANCE', 'Los días usados no pueden ser más que los días otorgados');
+    }
   }
 
   async checkReferences(data, scope) {

@@ -2,6 +2,8 @@ const fs = require('fs');
 const path = require('path');
 const config = require('../config');
 
+const JO_LOGO = fs.readFileSync(path.join(__dirname, '../assets/jo_oficial.png'));
+
 const COMPANIES = [
   {
     company_id: 1,
@@ -9,7 +11,8 @@ const COMPANIES = [
     company_name: 'JUÁREZ DE ORIENTE S.A. DE C.V.',
     rfc: 'JOR070518U13',
     color: '#2563eb',
-    logo: 'https://i.ibb.co/1G6wdv02/Logo-JO-Profile.png',
+    logo_data: JO_LOGO,
+    logo_type: 'image/png',
     location: '4 Norte 8 B5, Col. Centro, Tecamachalco, Puebla, CP. 75480',
     status: 'active',
   },
@@ -51,13 +54,22 @@ const DEPARTMENTS = [
 const DEPARTMENT_BY_BRANCH = { Campeche: 1, Hidalgo: 2 };
 
 const SEED_EMPLOYEES_FILE = path.resolve(__dirname, '../..', config.seed.employeesFile);
+const SEED_NOTICES_FILE = path.resolve(__dirname, '../..', config.seed.noticesFile);
 
-const loadEmployees = (file = SEED_EMPLOYEES_FILE) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : []);
+const readList = (file) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : []);
 
-const toEmployee = ({ employee_number, employee_name, branch, start_date, birth_date }) => {
+const loadEmployees = (file = SEED_EMPLOYEES_FILE) => readList(file);
+
+const loadNotices = (file = SEED_NOTICES_FILE) => readList(file);
+
+const SHIFT_BY_CODE = Object.fromEntries(SHIFTS.map(({ code, shift_id }) => [code, shift_id]));
+
+const toEmployee = ({ employee_number, employee_name, branch, start_date, birth_date, shift }) => {
   if (!DEPARTMENT_BY_BRANCH[branch]) throw new Error(`Employee ${employee_number} has an unknown branch: ${branch}`);
+  if (shift && !SHIFT_BY_CODE[shift]) throw new Error(`Employee ${employee_number} has an unknown shift: ${shift}`);
   return {
     department_id: DEPARTMENT_BY_BRANCH[branch],
+    shift_id: shift ? SHIFT_BY_CODE[shift] : null,
     employee_number,
     employee_name,
     start_date,
@@ -66,4 +78,4 @@ const toEmployee = ({ employee_number, employee_name, branch, start_date, birth_
   };
 };
 
-module.exports = { COMPANIES, BRANCHES, SHIFTS, SHIFT_SCHEDULES, DEPARTMENTS, loadEmployees, toEmployee };
+module.exports = { COMPANIES, BRANCHES, SHIFTS, SHIFT_SCHEDULES, DEPARTMENTS, loadEmployees, loadNotices, toEmployee };

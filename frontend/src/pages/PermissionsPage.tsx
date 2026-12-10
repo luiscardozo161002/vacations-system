@@ -22,7 +22,7 @@ const headCell = 'border-b border-line bg-subtle px-3.5 py-2.5 text-center text-
 
 const MODULES = [
   { code: 'dashboard:view', label: 'Dashboard', special: 'Ver estadísticas' },
-  { code: 'employees:view', label: 'Empleados' },
+  { code: 'employees:view', label: 'Trabajadores' },
   { code: 'departments:view', label: 'Departamentos' },
   { code: 'companies:view', label: 'Empresas' },
   { code: 'requests:view', label: 'Solicitudes' },
@@ -30,6 +30,7 @@ const MODULES = [
   { code: 'notices:view', label: 'Avisos' },
   { code: 'calendar:view', label: 'Calendarios' },
   { code: 'balances:view', label: 'Días' },
+  { code: 'balances:update', label: 'Editar días', special: 'Ajustar días usados o disponibles' },
   { code: 'rules:view', label: 'Reglas de acumulación' },
   { code: 'shifts:view', label: 'Turnos' },
   { code: 'users:view', label: 'Usuarios' },

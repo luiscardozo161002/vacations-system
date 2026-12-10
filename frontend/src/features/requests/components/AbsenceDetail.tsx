@@ -168,7 +168,7 @@ export function AbsenceDetail({ notice, user, can, onClose, onChanged }: Absence
         )}
         <KeyValueGrid>
           {notice.kind === 'notice' && (
-            <KeyValue label="Empleado">{notice.employee_name}</KeyValue>
+            <KeyValue label="Trabajador">{notice.employee_name}</KeyValue>
           )}
           {sameDayHours ? (
             <>
@@ -205,7 +205,8 @@ export function AbsenceDetail({ notice, user, can, onClose, onChanged }: Absence
         {notice.remarks && (
           <>
             <Divider />
-            <p className="text-[12.5px] text-muted">{notice.remarks}</p>
+            <p className="mb-1 text-xs font-semibold text-muted uppercase">Observaciones</p>
+            <p className="text-[13px] text-fg">{notice.remarks}</p>
           </>
         )}
         {preview && (

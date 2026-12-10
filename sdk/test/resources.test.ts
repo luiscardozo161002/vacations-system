@@ -37,6 +37,14 @@ describe('CrudResource', () => {
     assert.deepEqual(calls[3].body, { rfc: 'X' });
   });
 
+  it('sube el logotipo como imagen, sin convertirla a JSON', async () => {
+    const { sdk, calls } = setup();
+
+    await sdk.companies.uploadLogo(4, new Blob([new Uint8Array(8)], { type: 'image/png' }));
+
+    assert.deepEqual(sent(calls), ['PUT /api/v1/companies/4/logo']);
+    assert.equal(calls[0].headers['Content-Type'], 'image/png');
+  });
   it('cada recurso apunta a su ruta de la API', async () => {
     const { sdk, calls } = setup();
 

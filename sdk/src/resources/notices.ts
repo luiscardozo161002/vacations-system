@@ -42,6 +42,8 @@ export interface ListNoticesParams extends ListParams, EmployeeFilterParams {
   to?: string;
 }
 
+export type ExportNoticesParams = Omit<ListNoticesParams, keyof ListParams>;
+
 export interface CreateNoticeInput {
   employee_id: number;
   reason_id: number;
@@ -102,6 +104,10 @@ export class NoticesResource extends ReadResource<Notice, ListNoticesParams> {
 
   preview(input: PreviewNoticeInput, options: CallOptions = {}): Promise<NoticePreview> {
     return this.http.request<NoticePreview>(`${this.path}/preview`, { method: 'POST', body: input, signal: options.signal });
+  }
+
+  exportCsv(params?: ExportNoticesParams): Promise<Blob> {
+    return this.http.requestBlob(`${this.path}/export`, { query: params });
   }
 
   pdf(noticeId: number): Promise<Blob> {

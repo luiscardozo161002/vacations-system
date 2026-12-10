@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanCode, cleanFolio, cleanRfc, validateBranch, validateCompany, type CompanyValues } from './validation';
+import { cleanCode, cleanFolio, cleanRfc, validateBranch, validateCompany, validateLogoFile, type CompanyValues } from './validation';
 
 const company: CompanyValues = {
   folio: 'THH',
@@ -7,28 +7,31 @@ const company: CompanyValues = {
   rfc: 'THH981218DS0',
   phone_number: '',
   location: '',
-  logo: '',
   color: null,
 };
 
 describe('validateCompany', () => {
   it('acepta una empresa completa y una con solo lo obligatorio', () => {
     expect(validateCompany(company)).toEqual({});
-    expect(validateCompany({ ...company, rfc: '', logo: '' })).toEqual({});
+    expect(validateCompany({ ...company, rfc: '' })).toEqual({});
   });
 
   it('cada campo explica qué falló', () => {
-    const errors = validateCompany({ ...company, folio: '', company_name: 'AB', rfc: '123', logo: 'logo.png' });
+    const errors = validateCompany({ ...company, folio: '', company_name: 'AB', rfc: '123' });
 
     expect(errors.folio).toBe('Escribe el folio de la empresa');
     expect(errors.company_name).toMatch(/al menos 3 caracteres/);
     expect(errors.rfc).toMatch(/RFC no es válido/);
-    expect(errors.logo).toMatch(/empiece con http/);
   });
 
-  it('el logotipo admite solo direcciones http o https', () => {
-    expect(validateCompany({ ...company, logo: 'https://example.com/logo.png' }).logo).toBeUndefined();
-    expect(validateCompany({ ...company, logo: 'ftp://example.com/logo.png' }).logo).toMatch(/empiece con http/);
+  it('el logotipo admite solo imágenes PNG o JPG de hasta 1 MB', () => {
+    const image = (type: string, size: number) => new File([new Uint8Array(size)], 'logo', { type });
+
+    expect(validateLogoFile(null)).toBeUndefined();
+    expect(validateLogoFile(image('image/png', 1024))).toBeUndefined();
+    expect(validateLogoFile(image('image/jpeg', 1048576))).toBeUndefined();
+    expect(validateLogoFile(image('image/svg+xml', 1024))).toMatch(/PNG o JPG/);
+    expect(validateLogoFile(image('image/png', 1048577))).toMatch(/más de 1 MB/);
   });
 });
 

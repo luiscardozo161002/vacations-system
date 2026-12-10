@@ -4,6 +4,7 @@ const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const createServer = require('../src/server');
 const db = require('../src/db');
+const config = require('../src/config');
 
 const PASSWORD = 'Vacaciones2026!';
 const JOR_CAMP = 1;
@@ -55,10 +56,9 @@ describe('Alcance por sede', () => {
 
   it('/auth/me trae el logo de la empresa de cada sede', async () => {
     const res = await call('USER', 'GET', '/auth/me');
-    const company = await db('company').where('company_id', res.result.branches[0].company_id).first('logo');
+    const companyId = res.result.branches[0].company_id;
 
-    assert.ok(company.logo);
-    assert.deepEqual(res.result.branches.map((branch) => branch.company_logo), [company.logo]);
+    assert.deepEqual(res.result.branches.map((branch) => branch.company_logo.replace(/\?v=\d+$/, '')), [`${config.app.publicUrl}/api/v1/companies/${companyId}/logo`]);
   });
 
   it('el Usuario solo ve su sede, su empresa y sus departamentos', async () => {

@@ -40,8 +40,8 @@ const validName = (value: string) => {
 };
 
 const validNumber = (value: string) => {
-  if (!value) return 'Escribe el número de empleado';
-  if (!NUMBER_PATTERN.test(value)) return `El número de empleado debe tener exactamente ${NUMBER_LENGTH} dígitos, sin letras`;
+  if (!value) return 'Escribe el número de trabajador';
+  if (!NUMBER_PATTERN.test(value)) return `El número de trabajador debe tener exactamente ${NUMBER_LENGTH} dígitos, sin letras`;
 };
 
 const validDate = (value: string, today: string) => {
@@ -54,7 +54,7 @@ const validBirthDate = (value: string, today: string) => {
   if (!value) return undefined;
   if (!DATE_PATTERN.test(value) || Number.isNaN(Date.parse(value))) return 'La fecha de nacimiento no es válida';
   if (value > yearsAgo(today, MIN_AGE) || value < yearsAgo(today, MAX_AGE)) {
-    return `La fecha de nacimiento no es válida: el empleado debe tener entre ${MIN_AGE} y ${MAX_AGE} años`;
+    return `La fecha de nacimiento no es válida: el trabajador debe tener entre ${MIN_AGE} y ${MAX_AGE} años`;
   }
 };
 

@@ -1,0 +1,13 @@
+[
+  {
+    "employee_number": "0001",
+    "reason": "Vacaciones",
+    "notice_date": "2026-11-02",
+    "start_date": "2026-11-09",
+    "end_date": "2026-11-13",
+    "approved": true,
+    "days": 5,
+    "hours": 0,
+    "remarks": "VACACIONES DEL PERIODO"
+  }
+]

@@ -41,10 +41,10 @@ describe('FormDrawer', () => {
     const { rerender } = render(drawer());
     expect(scrollIntoView).not.toHaveBeenCalled();
 
-    rerender(drawer({ error: 'Ya existe un empleado con ese número' }));
+    rerender(drawer({ error: 'Ya existe un trabajador con ese número' }));
     expect(scrollIntoView).toHaveBeenCalledTimes(1);
 
-    rerender(drawer({ error: 'Ya existe un empleado con ese número', submitting: false }));
+    rerender(drawer({ error: 'Ya existe un trabajador con ese número', submitting: false }));
     expect(scrollIntoView).toHaveBeenCalledTimes(1);
 
     rerender(drawer({ error: 'El correo ya está en uso' }));

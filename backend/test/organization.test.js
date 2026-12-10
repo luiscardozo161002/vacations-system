@@ -105,7 +105,6 @@ describe('Alta, edición y baja de empresas y sedes', () => {
     rfc: 'tst010101ab1',
     phone_number: '771 000 0000',
     location: 'Calle 1, Pachuca',
-    logo: 'https://example.com/logo.png',
     ...extra,
   });
 
@@ -135,12 +134,11 @@ describe('Alta, edición y baja de empresas y sedes', () => {
     assert.match((await send({ folio: 'con espacio' })).result.error.message, /folio solo admite letras y números/);
     assert.match((await send({ company_name: 'AB' })).result.error.message, /al menos 3 caracteres/);
     assert.match((await send({ rfc: '123' })).result.error.message, /RFC no es válido/);
-    assert.match((await send({ logo: 'logo.png' })).result.error.message, /dirección web/);
   });
 
   it('edita la empresa y deja en blanco los datos opcionales', async () => {
     const id = created.companies[0];
-    const res = await call('SUPERUSER', 'PATCH', `/companies/${id}`, { company_name: 'Otra Razón SA', phone_number: '', logo: '' });
+    const res = await call('SUPERUSER', 'PATCH', `/companies/${id}`, { company_name: 'Otra Razón SA', phone_number: '' });
 
     assert.equal(res.statusCode, 200);
     assert.equal(res.result.company_name, 'Otra Razón SA');

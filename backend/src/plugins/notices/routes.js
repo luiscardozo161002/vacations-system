@@ -6,6 +6,7 @@ class NoticeRoutes extends CrudRoutes {
   routes() {
     return [
       this.listRoute(),
+      this.exportRoute(),
       this.getRoute(),
       this.pdfRoute(),
       this.previewRoute(),
@@ -15,6 +16,25 @@ class NoticeRoutes extends CrudRoutes {
       this.resolveRoute('reject', 'Reject a pending request', this.permissions.review),
       this.resolveRoute('cancel', 'Cancel a request or notice', this.permissions.cancel),
     ];
+  }
+
+  exportRoute() {
+    return this.route({
+      action: 'export',
+      method: 'GET',
+      path: `${this.path}/export`,
+      description: 'Download the filtered absence notices as CSV',
+      permission: this.permissions.export,
+      validate: { query: this.schemas.exportQuery },
+      handler: async (request, h) => {
+        const csv = await this.service.exportCsv(request.query, this.scope(request));
+        const today = new Date().toISOString().slice(0, 10);
+        return h
+          .response(csv)
+          .type('text/csv; charset=utf-8')
+          .header('content-disposition', `attachment; filename="avisos-${today}.csv"`);
+      },
+    });
   }
 
   pdfRoute() {
@@ -86,6 +106,7 @@ module.exports = new NoticeRoutes({
     update: ['requests:update', 'notices:update'],
     review: 'approvals:review',
     cancel: ['approvals:review', 'requests:create'],
+    export: 'notices:create',
   },
   schemas,
   service,
@@ -97,6 +118,7 @@ module.exports = new NoticeRoutes({
       approve: 'NOTICE_APPROVED',
       reject: 'NOTICE_REJECTED',
       cancel: 'NOTICE_CANCELLED',
+      export: 'NOTICES_EXPORTED',
     },
   },
 }).plugin();

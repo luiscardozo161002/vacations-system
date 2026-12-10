@@ -61,6 +61,7 @@ export function DepartmentForm({ department, branches, employees, onClose, onSav
     <FormDrawer
       title={department ? 'Editar departamento' : 'Nuevo departamento'}
       submitLabel={department ? 'Guardar cambios' : 'Crear departamento'}
+      locked={Boolean(department)}
       confirm={department ? `¿Guardar los cambios de ${department.department_name}?` : undefined}
       submitting={submitting}
       error={error}
@@ -91,13 +92,13 @@ export function DepartmentForm({ department, branches, employees, onClose, onSav
           options={managerOptions}
           value={managerId}
           onChange={setManagerId}
-          placeholder="Buscar empleado por nombre..."
+          placeholder="Buscar trabajador por nombre..."
           fullWidth
         />
       </FormField>
       <FormField label="Calendario">
         <CheckboxRow checked={calendarShared} onCheckedChange={(checked) => setCalendarShared(checked === true)}>
-          Sus empleados ven las ausencias del departamento
+          Sus trabajadores ven las ausencias del departamento
         </CheckboxRow>
       </FormField>
     </FormDrawer>

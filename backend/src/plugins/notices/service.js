@@ -10,6 +10,21 @@ const DataScope = require('../../lib/data-scope');
 const employeeDetails = require('../../lib/employee-details');
 const entitlements = require('../vacation-entitlements/service');
 
+const csv = require('../../lib/csv');
+const { toMexicanDate } = require('../../lib/mexican-date');
+
+const EXPORT_HEADERS = [
+  'NÚMERO DE TRABAJADOR',
+  'NOMBRE COMPLETO',
+  'NÚMERO DE AVISO DE AUSENCIA',
+  'MOTIVO',
+  'FECHA INICIO DE AUSENCIA',
+  'FECHA FIN DE AUSENCIA',
+  'HORA INICIO DE AUSENCIA',
+  'HORA FIN DE AUSENCIA',
+  'OBSERVACIONES',
+];
+
 const REVIEW_PERMISSION = 'approvals:review';
 const REGISTER_PERMISSION = 'notices:create';
 
@@ -87,6 +102,24 @@ class NoticeService extends CrudService {
   async list(filters, scope) {
     const page = await super.list(filters, scope);
     return { ...page, data: await this.describeAll(page.data) };
+  }
+
+  async exportCsv(filters, scope) {
+    const notices = await this.describeAll(await this.repository.exportRows(filters, scope));
+    return csv.write([
+      EXPORT_HEADERS,
+      ...notices.map((notice) => [
+        notice.employee_number,
+        notice.employee_name,
+        notice.notice_id,
+        notice.reason_description,
+        toMexicanDate(notice.absence_start_date),
+        toMexicanDate(notice.absence_end_date),
+        notice.absence_start_time?.slice(0, 5) ?? '',
+        notice.absence_end_time?.slice(0, 5) ?? '',
+        notice.remarks ?? '',
+      ]),
+    ]);
   }
 
   findInScope(id, scope) {
@@ -214,7 +247,7 @@ class NoticeService extends CrudService {
       .join('branches as b', 'b.branch_id', 'd.branch_id')
       .join('company as c', 'c.company_id', 'b.company_id')
       .where('e.employee_id', employeeId)
-      .first('c.company_name', 'c.rfc', 'c.logo', 'c.location', 'c.phone_number');
+      .first('c.company_name', 'c.rfc', 'c.logo_data', 'c.location', 'c.phone_number');
   }
 
   async pdf(id, scope) {

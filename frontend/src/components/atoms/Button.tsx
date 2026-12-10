@@ -11,6 +11,7 @@ const button = cva(
         secondary: 'border-secondary-line bg-secondary text-secondary-fg hover:bg-secondary-hover',
         outline: 'border-line bg-surface text-fg hover:bg-subtle',
         ghost: 'bg-transparent text-muted hover:bg-subtle hover:text-fg',
+        soft: 'border-primary/30 bg-primary/10 font-semibold text-primary hover:bg-primary/20',
       },
       size: {
         default: 'h-9 px-4',

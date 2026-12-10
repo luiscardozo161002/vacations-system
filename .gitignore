@@ -10,3 +10,4 @@ build/
 /.nginx/
 
 /backend/src/db/seed-data/jo-employees.json
+/backend/src/db/seed-data/jo-notices.json

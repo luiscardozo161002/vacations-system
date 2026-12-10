@@ -52,7 +52,7 @@ describe('Inicio de sesión', () => {
     auth.logout.mockResolvedValue(undefined);
   });
 
-  it('entra con correo y contraseña y muestra el menú del Empleado', async () => {
+  it('entra con correo y contraseña y muestra el menú del Trabajador', async () => {
     auth.login.mockResolvedValue({});
     auth.me.mockResolvedValue(employeeUser);
     await renderApp();
@@ -110,7 +110,7 @@ describe('Menú según el rol', () => {
     await waitFor(() =>
       expect(menu()).toEqual([
         'Dashboard',
-        'Empleados',
+        'Trabajadores',
         'Solicitudes',
         'Calendario',
         'Días',

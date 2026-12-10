@@ -9,6 +9,7 @@ const PRODUCTION = {
   JWT_SECRET: 'x'.repeat(32),
   DB_PASSWORD: 'una-clave-larga',
   FRONTEND_URL: 'https://app.ejemplo.com',
+  PUBLIC_API_URL: 'https://api.ejemplo.com',
   CORS_ORIGINS: 'https://app.ejemplo.com',
   MAIL_DRIVER: 'resend',
   RESEND_API_KEY: 're_x',
@@ -69,6 +70,7 @@ describe('Config', () => {
     assert.equal(empty.password, undefined);
     assert.deepEqual(empty.superuser, { username: undefined, email: undefined });
     assert.equal(empty.employeesFile, 'src/db/seed-data/jo-employees.json');
+    assert.equal(empty.noticesFile, 'src/db/seed-data/jo-notices.json');
 
     const given = configFor({
       SEED_PASSWORD: ' Demo2026! ',
@@ -77,11 +79,13 @@ describe('Config', () => {
       SEED_USER_USERNAME: 'ana',
       SEED_USER_EMAIL: 'ana@ejemplo.com',
       SEED_EMPLOYEES_FILE: 'datos/otros.json',
+      SEED_NOTICES_FILE: 'datos/avisos.json',
     }).seed;
     assert.equal(given.password, 'Demo2026!');
     assert.deepEqual(given.superuser, { username: 'root', email: 'root@ejemplo.com' });
     assert.deepEqual(given.user, { username: 'ana', email: 'ana@ejemplo.com' });
     assert.equal(given.employeesFile, 'datos/otros.json');
+    assert.equal(given.noticesFile, 'datos/avisos.json');
     assert.equal(configFor({ SEED_PASSWORD: '' }).seed.password, undefined);
   });
 
@@ -240,7 +244,8 @@ describe('Config', () => {
     assert.deepEqual(config.notifications, { listLimit: 20, pendingLimit: 10 });
     assert.equal(config.timeZone, 'America/Mexico_City');
     assert.equal(config.pdf.managerName, 'RECURSOS HUMANOS');
-    assert.equal(config.pdf.logoTimeoutMs, 3000);
+    assert.equal(config.company.logoMaxBytes, 1048576);
+    assert.equal(config.app.publicUrl, 'http://localhost:3000');
   });
 
   it('reads the pagination, password and PDF settings from the environment', () => {
@@ -314,6 +319,8 @@ describe('Config', () => {
     problem({ JWT_SECRET: 'change-me-in-production-please-use-a-random-one' }, /JWT_SECRET looks like a placeholder/);
     problem({ FRONTEND_URL: 'http://app.ejemplo.com' }, /FRONTEND_URL must be the public https address/);
     problem({ FRONTEND_URL: '' }, /FRONTEND_URL must be the public https address/);
+    problem({ PUBLIC_API_URL: 'http://api.ejemplo.com' }, /PUBLIC_API_URL must be the public https address/);
+    problem({ PUBLIC_API_URL: '' }, /PUBLIC_API_URL must be the public https address/);
     problem({ CORS_ORIGINS: 'http://localhost:5173' }, /CORS_ORIGINS must list the https origins/);
     problem({ CORS_ORIGINS: '*' }, /CORS_ORIGINS must list the https origins/);
     problem({ CORS_ORIGINS: '' }, /CORS_ORIGINS must list the https origins/);

@@ -44,7 +44,7 @@ const params = Joi.object({
   noticeId: id.required(),
 });
 
-const list = Joi.object({
+const filters = {
   employee_id: listOf(id),
   ...employeeFilter.schema,
   reason_id: listOf(id),
@@ -52,9 +52,15 @@ const list = Joi.object({
   status: listOf(Joi.string().valid('pending', 'approved', 'rejected', 'cancelled')),
   from: isoDate,
   to: isoDate,
+};
+
+const list = Joi.object({
+  ...filters,
   sort: Joi.string(),
   page: Joi.number().integer().min(1).default(1),
   pageSize,
 }).unknown(false);
 
-module.exports = { create, preview, update, params, list };
+const exportQuery = Joi.object(filters).unknown(false);
+
+module.exports = { create, preview, update, params, list, exportQuery };

@@ -78,7 +78,7 @@ export function RequestsPage() {
   );
 
   const columns: Column<Notice>[] = [
-    { header: 'Empleado', render: (notice) => <PersonCell name={notice.employee_name} /> },
+    { header: 'Trabajador', render: (notice) => <PersonCell name={notice.employee_name} /> },
     { header: 'Departamento', render: (notice) => notice.department_name },
     { header: 'Fecha y horario', render: (notice) => formatAbsenceRange(notice) },
     { header: 'Días', render: (notice) => formatDaysHours(notice.days_taken, notice.hours_taken) },
@@ -108,7 +108,7 @@ export function RequestsPage() {
         subtitle={
           isEmployee
             ? 'Tus solicitudes de vacaciones, con fecha y, si aplica, horario de inicio y fin.'
-            : 'Solicitudes de vacaciones de los empleados, con fecha y, si aplica, horario de inicio y fin.'
+            : 'Solicitudes de vacaciones de los trabajadores, con fecha y, si aplica, horario de inicio y fin.'
         }
       >
         {canCreate && (
