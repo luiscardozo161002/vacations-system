@@ -14,6 +14,7 @@
     "migrate:rollback": "knex migrate:rollback",
     "seed": "knex seed:run",
     "bootstrap": "node scripts/bootstrap.js",
+    "notices:import": "node scripts/import-notices.js",
     "user:create": "node scripts/create-user.js"
   },
   "dependencies": {

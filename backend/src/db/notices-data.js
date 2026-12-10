@@ -115,4 +115,10 @@ const importNotices = async (knex, notices) => {
   return { imported: rows.length, skipped: notices.length - rows.length };
 };
 
-module.exports = { importNotices };
+const importNoticesOnce = async (knex, notices) => {
+  const { total } = await knex('notices').count('* as total').first();
+  if (Number(total) > 0) throw new Error('La tabla de avisos ya tiene registros; esta carga solo se hace una vez, en una base sin avisos');
+  return importNotices(knex, notices);
+};
+
+module.exports = { importNotices, importNoticesOnce };
