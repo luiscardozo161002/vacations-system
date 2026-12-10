@@ -157,7 +157,7 @@ La carga inicial (`bootstrap` y `user:create`) se corre una vez desde tu equipo 
 | `npm run migrate:make --workspace=backend -- <nombre>` | Crea una migración |
 | `npm run seed --workspace=backend` | Borra e inserta los datos de desarrollo |
 | `npm run bootstrap --workspace=backend` | Inserta los datos base que falten, también en producción |
-| `npm run notices:import --workspace=backend` | Carga una sola vez los avisos de `jo-notices.json` en una base que no tenga avisos, también en producción; se niega si la tabla ya tiene registros |
+| `npm run notices:import --workspace=backend` | Carga los avisos de `jo-notices.json` que aún no estén en la base, también en producción: no repite los que ya están ni cambia saldos de otros trabajadores, así que se puede correr de nuevo con un archivo actualizado |
 | `npm run user:create --workspace=backend -- --email <correo> --role <SUPERUSER\|USER>` | Crea una cuenta administrativa con contraseña temporal |
 | `npm run lint --workspace=backend` | ESLint del backend |
 | `npm test --workspace=backend` | Pruebas del backend |

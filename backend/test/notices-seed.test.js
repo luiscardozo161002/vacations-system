@@ -3,7 +3,7 @@ require('./env');
 const { describe, it, after } = require('node:test');
 const assert = require('node:assert/strict');
 const db = require('../src/db');
-const { importNotices, importNoticesOnce } = require('../src/db/notices-data');
+const { importNotices, importMissingNotices } = require('../src/db/notices-data');
 
 const ROLLBACK = Symbol('rollback');
 const CARLOS = { id: 3, number: '0003' };
@@ -135,13 +135,36 @@ describe('Carga de avisos desde el archivo de semilla', () => {
       await assert.rejects(importNotices(trx, [notice({ reason: 'Inventado' })]), /unknown reason: Inventado/);
     }));
 
-  it('la carga única se niega si ya hay avisos y los carga si la tabla está vacía', () =>
+  it('carga solo los avisos que faltan y conserva los repetidos del archivo', () =>
     inRolledBackTransaction(async (trx) => {
-      await assert.rejects(importNoticesOnce(trx, [notice()]), /ya tiene registros/);
+      const old = notice({ notice_date: '2020-03-01', start_date: '2020-03-02', end_date: '2020-03-02', remarks: 'VIEJO' });
+      const fresh = notice({ notice_date: '2020-03-05', start_date: '2020-03-06', end_date: '2020-03-06', remarks: 'NUEVO' });
+      const stranger = notice({ employee_number: '9999' });
 
-      await trx('notices').del();
-      const result = await importNoticesOnce(trx, [notice(), notice({ employee_number: '9999' })]);
+      const first = await importMissingNotices(trx, [old, old]);
+      const second = await importMissingNotices(trx, [old, old, fresh, stranger]);
+      const third = await importMissingNotices(trx, [old, old, fresh, stranger]);
 
-      assert.deepEqual(result, { imported: 1, skipped: 1 });
+      const saved = await trx('notices').where({ employee_id: CARLOS.id }).whereIn('remarks', ['VIEJO', 'NUEVO']);
+      assert.deepEqual(first, { imported: 2, skipped: 0, already: 0 });
+      assert.deepEqual(second, { imported: 1, skipped: 1, already: 2 });
+      assert.deepEqual(third, { imported: 0, skipped: 1, already: 3 });
+      assert.equal(saved.length, 3);
+    }));
+
+  it('repetir la carga no cambia los saldos y un aviso nuevo solo suma lo suyo', () =>
+    inRolledBackTransaction(async (trx) => {
+      await trx('notices').where({ employee_id: CARLOS.id }).update({ entitlement_id: null });
+      const withNote = notice({ remarks: 'RESTAN 7 DIAS', remaining_days: 7, remaining_hours: 0 });
+      const usedOf = async () => (await trx('vacation_entitlements').where({ employee_id: CARLOS.id, status: 'active' }).first()).used_days;
+
+      await importMissingNotices(trx, [withNote]);
+      const afterNote = await usedOf();
+      await importMissingNotices(trx, [withNote]);
+      const afterRepeat = await usedOf();
+      await importMissingNotices(trx, [withNote, notice({ days: 2, remarks: 'OTRO', notice_date: daysFromToday(-4), start_date: daysFromToday(-1), end_date: daysFromToday(0) })]);
+
+      assert.equal(afterRepeat, afterNote);
+      assert.equal(await usedOf(), afterNote + 2);
     }));
 });
