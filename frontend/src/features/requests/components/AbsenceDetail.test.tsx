@@ -39,11 +39,11 @@ const pendingRequest: Notice = {
 
 const can = (permission: string) => hrUser.permissions.includes(permission);
 
-const renderDetail = () => {
+const renderDetail = (notice: Notice = pendingRequest) => {
   const onChanged = vi.fn();
   render(
     <QueryClientProvider client={queryClient}>
-      <><AbsenceDetail notice={pendingRequest} user={hrUser} can={can} onClose={vi.fn()} onChanged={onChanged} /><Toaster /></>
+      <><AbsenceDetail notice={notice} user={hrUser} can={can} onClose={vi.fn()} onChanged={onChanged} /><Toaster /></>
     </QueryClientProvider>,
   );
   return onChanged;
@@ -60,6 +60,13 @@ describe('Revisión de una solicitud', () => {
 
     await waitFor(() => expect(preview).toHaveBeenCalled());
     expect(preview.mock.calls[0][0]).toMatchObject({ employee_id: 2, ignore_notice_id: 7 });
+  });
+
+  it('muestra las observaciones del aviso con su título', () => {
+    renderDetail({ ...pendingRequest, remarks: 'FIN DE PERIODO VACACIONAL 2026' });
+
+    expect(screen.getByText('Observaciones')).toBeTruthy();
+    expect(screen.getByText('FIN DE PERIODO VACACIONAL 2026')).toBeTruthy();
   });
 
   it('RH la aprueba', async () => {

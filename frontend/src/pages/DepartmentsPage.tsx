@@ -68,7 +68,7 @@ export function DepartmentsPage() {
               </CardHeader>
               <KeyValueGrid>
                 <KeyValue label="Responsable">{department.manager_name ?? '—'}</KeyValue>
-                <KeyValue label="Empleados activos">{department.active_employees}</KeyValue>
+                <KeyValue label="Trabajadores activos">{department.active_employees}</KeyValue>
                 <KeyValue label="Calendario compartido">{department.calendar_shared ? 'Sí' : 'No'}</KeyValue>
               </KeyValueGrid>
             </Card>

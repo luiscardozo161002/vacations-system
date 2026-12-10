@@ -1,4 +1,8 @@
+const fs = require('fs');
+const path = require('path');
 const { resetSequence } = require('../../src/db/seed-helpers');
+
+const JO_LOGO = fs.readFileSync(path.join(__dirname, '../../src/assets/jo_oficial.png'));
 
 const COMPANIES = [
   {
@@ -7,7 +11,8 @@ const COMPANIES = [
     company_name: 'JUÁREZ DE ORIENTE S.A. DE C.V.',
     rfc: 'JOR070518U13',
     color: '#2563eb',
-    logo: 'https://i.ibb.co/1G6wdv02/Logo-JO-Profile.png',
+    logo_data: JO_LOGO,
+    logo_type: 'image/png',
     location: '4 Norte 8 B5, Col. Centro, Tecamachalco, Puebla, CP. 75480',
     status: 'active',
   },

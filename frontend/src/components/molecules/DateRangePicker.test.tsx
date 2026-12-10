@@ -56,7 +56,7 @@ describe('DateRangePicker', () => {
     expect(onChange).toHaveBeenCalledWith(range('2026-11-18', '2026-11-20'));
   });
 
-  it('el sábado viene deshabilitado y no se cuenta hasta habilitarlo para el empleado', () => {
+  it('el sábado viene deshabilitado y no se cuenta hasta habilitarlo para el trabajador', () => {
     const onChange = vi.fn();
     render(
       <DateRangePicker
@@ -73,7 +73,7 @@ describe('DateRangePicker', () => {
     fireEvent.click(trigger);
     expect((day(28) as HTMLButtonElement).disabled).toBe(true);
 
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Habilitar día sábado para este empleado' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Habilitar día sábado para este trabajador' }));
     expect((day(28) as HTMLButtonElement).disabled).toBe(false);
     expect(screen.getAllByText('4 días')).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Aceptar' }));
@@ -93,7 +93,7 @@ describe('DateRangePicker', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: /Vie 20 nov/ }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Habilitar día sábado para este empleado' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Habilitar día sábado para este trabajador' }));
     fireEvent.click(day(21));
     fireEvent.click(day(21));
     fireEvent.click(screen.getByRole('button', { name: 'Aceptar' }));
@@ -120,12 +120,12 @@ describe('DateRangePicker', () => {
     expect((day(14) as HTMLButtonElement).disabled).toBe(true);
     expect((day(15) as HTMLButtonElement).disabled).toBe(true);
 
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Habilitar día domingo para este empleado' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Habilitar día domingo para este trabajador' }));
     expect((day(14) as HTMLButtonElement).disabled).toBe(true);
     expect((day(15) as HTMLButtonElement).disabled).toBe(false);
     expect(screen.getAllByText('3 días')).toHaveLength(1);
 
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Habilitar día sábado para este empleado' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Habilitar día sábado para este trabajador' }));
     expect(screen.getAllByText('4 días')).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Aceptar' }));
 
@@ -139,13 +139,13 @@ describe('DateRangePicker', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: /Lun 16 nov/ }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Habilitar día sábado para este empleado' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Habilitar día sábado para este trabajador' }));
     fireEvent.click(screen.getByRole('button', { name: 'Aceptar' }));
 
     expect(onChange).toHaveBeenCalledWith(range('2026-11-16', '2026-11-18'));
   });
 
-  it('no muestra las casillas mientras no se conoce el turno del empleado', () => {
+  it('no muestra las casillas mientras no se conoce el turno del trabajador', () => {
     render(<DateRangePicker id="r-dates" value={range('2026-11-16', '2026-11-18')} onChange={vi.fn()} />);
 
     fireEvent.click(screen.getByRole('button', { name: /Lun 16 nov/ }));

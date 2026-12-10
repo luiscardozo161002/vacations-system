@@ -11,6 +11,7 @@ interface FormDrawerProps {
   error: string | null;
   submitDisabled?: boolean;
   readOnly?: boolean;
+  locked?: boolean;
   noValidate?: boolean;
   confirm?: string;
   validate?: () => boolean;
@@ -26,7 +27,8 @@ export function FormDrawer({
   submitting,
   error,
   submitDisabled = false,
-  readOnly = false,
+  readOnly: readOnlyProp = false,
+  locked = false,
   noValidate,
   confirm,
   validate,
@@ -36,6 +38,13 @@ export function FormDrawer({
   children,
 }: FormDrawerProps) {
   const [confirming, setConfirming] = useState(false);
+  const [unlocked, setUnlocked] = useState(false);
+  const readOnly = readOnlyProp || (locked && !unlocked);
+
+  const startEditing = () => {
+    setUnlocked(true);
+    onEdit?.();
+  };
 
   const showError = useCallback((element: HTMLDivElement | null) => element?.scrollIntoView?.({ block: 'nearest' }), []);
 
@@ -66,7 +75,7 @@ export function FormDrawer({
               Cancelar
             </Button>
             {readOnly ? (
-              <Button key="edit" onClick={onEdit}>
+              <Button key="edit" onClick={startEditing}>
                 Editar
               </Button>
             ) : (

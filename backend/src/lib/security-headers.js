@@ -16,6 +16,7 @@ class SecurityHeaders {
 
           const { response } = request;
           for (const [name, value] of Object.entries(API_HEADERS)) {
+            if (!response.isBoom && name === 'cache-control' && response.headers[name]) continue;
             if (response.isBoom) response.output.headers[name] = value;
             else response.header(name, value);
           }

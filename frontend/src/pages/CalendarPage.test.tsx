@@ -82,7 +82,7 @@ describe('CalendarPage', () => {
 });
 
 describe('personHue', () => {
-  it('es estable y distinto para empleados distintos', () => {
+  it('es estable y distinto para trabajadores distintos', () => {
     const hues = Array.from({ length: 12 }, (_, index) => personHue(index + 1));
 
     expect(personHue(5)).toBe(personHue(5));

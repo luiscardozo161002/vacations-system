@@ -113,7 +113,7 @@ export function EmployeesPage() {
     setExporting(true);
     try {
       const { page: _page, pageSize: _pageSize, ...exportFilters } = employeesParams;
-      saveFile(await sdk.employees.exportCsv(exportFilters), `empleados-${todayIso()}.csv`);
+      saveFile(await sdk.employees.exportCsv(exportFilters), `trabajadores-${todayIso()}.csv`);
     } catch (err) {
       showToast(getErrorMessage(err));
     } finally {
@@ -168,10 +168,10 @@ export function EmployeesPage() {
 
   return (
     <>
-      <PageHeader title="Empleados" subtitle="Catálogo de personal, departamentos y turnos.">
+      <PageHeader title="Trabajadores" subtitle="Catálogo de personal, departamentos y turnos.">
         {can('employees:create') && (
           <Button onClick={() => form.open()} disabled={departments.length === 0}>
-            <Icon name="plus" /> Nuevo empleado
+            <Icon name="plus" /> Nuevo trabajador
           </Button>
         )}
       </PageHeader>
@@ -200,7 +200,7 @@ export function EmployeesPage() {
         page={page}
         onPageChange={setPage}
         loading={loading}
-        emptyMessage={loadError ?? 'No hay empleados con estos filtros.'}
+        emptyMessage={loadError ?? 'No hay trabajadores con estos filtros.'}
       />
 
       {form.isOpen && (
@@ -227,7 +227,7 @@ export function EmployeesPage() {
 
       {statusTarget && (
         <ConfirmDialog
-          title={`${action.label} empleado`}
+          title={`${action.label} trabajador`}
           message={
             <>
               ¿Confirmas {action.label.toLowerCase()} a <strong>{statusTarget.employee_name}</strong>?

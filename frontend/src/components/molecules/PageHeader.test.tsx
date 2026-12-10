@@ -5,14 +5,14 @@ import { PageHeader } from './PageHeader';
 describe('PageHeader', () => {
   it('muestra el título, el subtítulo y las acciones', () => {
     render(
-      <PageHeader title="Empleados" subtitle="Catálogo de personal.">
-        <button type="button">Nuevo empleado</button>
+      <PageHeader title="Trabajadores" subtitle="Catálogo de personal.">
+        <button type="button">Nuevo trabajador</button>
       </PageHeader>,
     );
 
-    expect(screen.getByRole('heading', { name: 'Empleados' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Trabajadores' })).toBeTruthy();
     expect(screen.getByText('Catálogo de personal.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Nuevo empleado' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Nuevo trabajador' })).toBeTruthy();
   });
 
   it('no dibuja el contenedor de acciones cuando no hay ninguna', () => {

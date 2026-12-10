@@ -207,10 +207,10 @@ describe('password recovery by link', () => {
 
     it('lleva el nombre y el logo de la empresa del usuario', async (t) => {
       const { mails } = await requestReset(t, 'r.jimenez@jo.com.mx');
-      const company = await db('company').where('folio', 'JOR').first('company_name', 'logo');
+      const company = await db('company').where('folio', 'JOR').first('company_id', 'company_name');
 
       assert.ok(mails[0].html.includes(company.company_name));
-      assert.ok(mails[0].html.includes(`src="${company.logo}"`));
+      assert.ok(mails[0].html.includes(`src="${config.app.publicUrl}/api/v1/companies/${company.company_id}/logo?v=`));
     });
 
     it('manda el correo genérico, sin empresa ni logo, al superusuario', async (t) => {

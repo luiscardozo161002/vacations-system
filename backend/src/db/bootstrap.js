@@ -18,6 +18,14 @@ const insertMissing = async (knex, table, rows) => {
   return inserted.length;
 };
 
+const assignShifts = async (knex, employees) => {
+  let assigned = 0;
+  for (const { employee_number, shift_id } of employees.filter((employee) => employee.shift_id)) {
+    assigned += await knex('employees').where({ employee_number }).whereNull('shift_id').update({ shift_id });
+  }
+  return assigned;
+};
+
 const loadBaseData = async (knex, { employeesFile }) => {
   const inserted = {};
 
@@ -26,7 +34,9 @@ const loadBaseData = async (knex, { employeesFile }) => {
     if (key) await resetSequence(knex, table, key);
   }
 
-  inserted.employees = await insertMissing(knex, 'employees', loadEmployees(employeesFile).map(toEmployee));
+  const employees = loadEmployees(employeesFile).map(toEmployee);
+  inserted.employees = await insertMissing(knex, 'employees', employees);
+  inserted.employee_shifts = await assignShifts(knex, employees);
   inserted.vacation_entitlements = (await knex.raw(INSERT_CURRENT_PERIOD_ENTITLEMENTS)).rowCount;
 
   return inserted;

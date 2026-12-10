@@ -30,7 +30,7 @@ const renderForm = (record: Employee | null) => {
 
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
-describe('Alta de empleado', () => {
+describe('Alta de trabajador', () => {
   beforeEach(() => {
     vi.resetAllMocks();
   });
@@ -39,21 +39,21 @@ describe('Alta de empleado', () => {
     renderForm(null);
 
     expect(screen.queryByLabelText('Folio')).toBeNull();
-    type('Número de empleado', 'EMP-12345');
+    type('Número de trabajador', 'EMP-12345');
     type('Nombre completo', 'Luis 45');
 
-    expect((screen.getByLabelText('Número de empleado') as HTMLInputElement).value).toBe('1234');
+    expect((screen.getByLabelText('Número de trabajador') as HTMLInputElement).value).toBe('1234');
     expect((screen.getByLabelText('Nombre completo') as HTMLInputElement).value).toBe('Luis ');
   });
 
   it('al enviar vacío muestra qué falló en cada campo y no llama a la API', () => {
     renderForm(null);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Crear empleado' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Crear trabajador' }));
 
     const messages = screen.getAllByRole('alert').map((alert) => alert.textContent);
     expect(messages).toContain('Escribe el nombre completo');
-    expect(messages).toContain('Escribe el número de empleado');
+    expect(messages).toContain('Escribe el número de trabajador');
     expect(screen.getByLabelText('Nombre completo').getAttribute('aria-invalid')).toBe('true');
     expect(create).not.toHaveBeenCalled();
   });
@@ -61,9 +61,9 @@ describe('Alta de empleado', () => {
   it('valida el correo y quita el error al corregirlo', () => {
     renderForm(null);
     type('Nombre completo', 'Laura Hernández');
-    type('Número de empleado', '1234');
+    type('Número de trabajador', '1234');
     type('Correo electrónico', 'sin-arroba');
-    fireEvent.click(screen.getByRole('button', { name: 'Crear empleado' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Crear trabajador' }));
 
     expect(screen.getByText(/correo electrónico no es válido/)).toBeTruthy();
 
@@ -71,14 +71,14 @@ describe('Alta de empleado', () => {
     expect(screen.queryByText(/correo electrónico no es válido/)).toBeNull();
   });
 
-  it('con datos válidos crea al empleado sin folio', async () => {
+  it('con datos válidos crea al trabajador sin folio', async () => {
     create.mockResolvedValue({ employee_name: 'Laura Hernández' });
     const onSaved = renderForm(null);
     type('Nombre completo', 'Laura Hernández');
-    type('Número de empleado', '1234');
-    fireEvent.click(screen.getByRole('button', { name: 'Crear empleado' }));
+    type('Número de trabajador', '1234');
+    fireEvent.click(screen.getByRole('button', { name: 'Crear trabajador' }));
 
-    await waitFor(() => expect(onSaved).toHaveBeenCalledWith('Empleado creado.', undefined));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith('Trabajador creado.', undefined));
     const payload = create.mock.calls[0][0];
     expect(payload).toMatchObject({ employee_name: 'Laura Hernández', employee_number: '1234', department_id: 1, shift_id: null });
     expect(payload).not.toHaveProperty('folio');
@@ -89,20 +89,20 @@ describe('Alta de empleado', () => {
     create.mockResolvedValue({ employee_name: 'Laura Hernández' });
     renderForm(null);
     type('Nombre completo', 'Laura Hernández');
-    type('Número de empleado', '1234');
+    type('Número de trabajador', '1234');
 
     expect((screen.getByLabelText('Busca un turno...') as HTMLInputElement).value).toBe('Sin turno');
 
     fireEvent.focus(screen.getByLabelText('Busca un turno...'));
     fireEvent.click(screen.getByRole('option', { name: 'Oficinas' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Crear empleado' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Crear trabajador' }));
 
     await waitFor(() => expect(create).toHaveBeenCalled());
     expect(create.mock.calls[0][0]).toMatchObject({ shift_id: 2 });
   });
 });
 
-describe('Edición de empleado', () => {
+describe('Edición de trabajador', () => {
   beforeEach(() => {
     vi.resetAllMocks();
   });
@@ -133,7 +133,7 @@ describe('Edición de empleado', () => {
     await waitFor(() => expect(update).toHaveBeenCalledWith(7, expect.objectContaining({ birth_date: '1992-03-14' })));
   });
 
-  it('permite pasar al empleado a otra empresa y sede eligiendo su departamento', async () => {
+  it('permite pasar al trabajador a otra empresa y sede eligiendo su departamento', async () => {
     update.mockResolvedValue({});
     renderForm(employee);
     fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
@@ -176,7 +176,7 @@ describe('Edición de empleado', () => {
     expect(screen.getByText('¿Guardar los cambios de Juan Perez Lopez?')).toBeTruthy();
     fireEvent.click(screen.getAllByRole('button', { name: 'Guardar cambios' }).at(-1)!);
 
-    await waitFor(() => expect(onSaved).toHaveBeenCalledWith('Empleado actualizado.'));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith('Trabajador actualizado.'));
     expect(update).toHaveBeenCalledWith(7, expect.objectContaining({ employee_name: 'Juan Perez Lopez Jr', employee_number: '0001' }));
   });
 
@@ -184,7 +184,7 @@ describe('Edición de empleado', () => {
     renderForm(employee);
     fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
 
-    type('Número de empleado', '12');
+    type('Número de trabajador', '12');
     fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
 
     expect(screen.getByText(/exactamente 4 dígitos/)).toBeTruthy();

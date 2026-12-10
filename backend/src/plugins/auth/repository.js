@@ -20,7 +20,9 @@ const AUTH_COLUMNS = [
   'temporary_password_expires_at',
 ];
 
-const BRANCH_COLUMNS = ['b.branch_id', 'b.company_id', 'c.company_name', 'c.logo as company_logo', 'b.code', 'b.branch_name'];
+const { logoUrl } = require('../../lib/company-logo');
+
+const BRANCH_COLUMNS = ['b.branch_id', 'b.company_id', 'c.company_name', logoUrl('c', 'company_logo'), 'b.code', 'b.branch_name'];
 
 class AuthRepository {
   findUserByUsername(username) {

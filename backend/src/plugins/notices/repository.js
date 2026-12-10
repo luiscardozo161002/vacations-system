@@ -27,6 +27,15 @@ class NoticeRepository extends CrudRepository {
     return query;
   }
 
+  exportRows(filters, scope) {
+    const query = this.baseQuery().orderBy([
+      { column: 'absence_start_date', order: 'desc' },
+      { column: 'notice_id', order: 'desc' },
+    ]);
+    this.visibleTo(query, scope);
+    return this.applyFilters(query, filters);
+  }
+
   create(data, trx) {
     return this.model.query(trx).insert(data).returning(this.columns);
   }

@@ -6,13 +6,14 @@ require('./env');
 
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
 const Jwt = require('@hapi/jwt');
 const createServer = require('../src/server');
 const db = require('../src/db');
 const config = require('../src/config');
 const password = require('../src/lib/password');
 const csv = require('../src/lib/csv');
-const publicFetch = require('../src/lib/public-fetch');
 const RateLimiter = require('../src/lib/rate-limiter');
 
 const PASSWORD = 'Vacaciones2026!';
@@ -460,51 +461,51 @@ describe('Pentest: inyección y entradas hostiles', () => {
   });
 });
 
-describe('Pentest: SSRF en el logotipo de las empresas', () => {
-  const internal = [
-    'http://127.0.0.1/logo.png',
-    'http://localhost:3000/api/v1/health',
-    'http://169.254.169.254/latest/meta-data/',
-    'http://[::1]/logo.png',
-    'http://10.0.0.5/logo.png',
-    'http://192.168.1.10/logo.png',
-    'http://100.64.0.1/logo.png',
-    'http://postgres.railway.internal/logo.png',
-    'http://intranet/logo.png',
-    'http://[::ffff:127.0.0.1]/logo.png',
-    'file:///etc/passwd',
-    'ftp://example.com/logo.png',
-  ];
+describe('Pentest: logotipo de las empresas', () => {
+  const png = fs.readFileSync(path.join(__dirname, '../src/assets/jo_oficial.png'));
+  const upload = (token, body, type = 'image/png') =>
+    call('PUT', '/companies/1/logo', { token, payload: body, headers: { 'content-type': type } });
 
-  it('no acepta direcciones internas al guardar la empresa', async () => {
-    for (const logo of internal) {
-      const res = await call('POST', '/companies', {
-        token: tokens.superuser,
-        payload: { folio: 'SSRF1', company_name: 'Empresa de prueba', logo },
-      });
-      assert.equal(res.statusCode, 400, logo);
-      assert.match(res.result.error.message, /logotipo/, logo);
-    }
+  it('solo el Superusuario sube el logotipo', async () => {
+    assert.equal((await upload(tokens.scoped, png)).statusCode, 403);
+    assert.equal((await upload(tokens.employee, png)).statusCode, 403);
+    assert.equal((await upload(undefined, png)).statusCode, 401);
+    assert.equal((await upload(tokens.superuser, png)).statusCode, 200);
   });
 
-  it('acepta un logotipo público', async () => {
+  it('rechaza lo que no es una imagen PNG o JPG aunque diga serlo', async () => {
+    const html = await upload(tokens.superuser, Buffer.from('<script>alert(1)</script>'));
+    const svg = await upload(tokens.superuser, Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'), 'image/svg+xml');
+
+    assert.equal(html.statusCode, 422);
+    assert.equal(svg.statusCode, 415);
+  });
+
+  it('rechaza imágenes más grandes del límite', async () => {
+    const huge = Buffer.concat([png.subarray(0, 8), Buffer.alloc(config.company.logoMaxBytes + 1)]);
+
+    assert.equal((await upload(tokens.superuser, huge)).statusCode, 413);
+  });
+
+  it('el logotipo se muestra sin sesión y no se puede ejecutar como página', async () => {
+    const res = await call('GET', '/companies/1/logo');
+
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.headers['content-type'], 'image/png');
+    assert.equal(res.headers['x-content-type-options'], 'nosniff');
+    assert.match(res.headers['content-security-policy'], /default-src 'none'/);
+    assert.deepEqual(res.rawPayload, png);
+  });
+
+  it('no acepta una dirección de internet como logotipo de la empresa', async () => {
     const res = await call('POST', '/companies', {
       token: tokens.superuser,
-      payload: { folio: 'LOGOOK', company_name: 'Empresa con logo', logo: 'https://i.ibb.co/ejemplo/logo.png' },
+      payload: { folio: 'SSRF1', company_name: 'Empresa de prueba', logo: 'http://169.254.169.254/latest/meta-data/' },
     });
 
-    assert.equal(res.statusCode, 201);
-  });
-
-  it('tampoco descarga imágenes de direcciones privadas aunque ya estén guardadas', async () => {
-    const options = { timeoutMs: 500, maxBytes: 1000 };
-
-    for (const logo of internal) assert.equal(await publicFetch.image(logo, options).catch(() => null), null, logo);
-    assert.equal(publicFetch.isPrivateAddress('::ffff:10.1.2.3'), true);
-    assert.equal(publicFetch.isPrivateAddress('8.8.8.8'), false);
+    assert.equal(res.statusCode, 400);
   });
 });
-
 describe('Pentest: cabeceras, CORS y documentación', () => {
   it('todas las respuestas de la API llevan cabeceras de seguridad, también los errores', async () => {
     for (const res of [await call('GET', '/employees', { token: tokens.superuser }), await call('GET', '/employees'), await call('GET', '/no-existe')]) {

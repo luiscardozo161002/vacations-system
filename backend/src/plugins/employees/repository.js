@@ -1,4 +1,5 @@
 const CrudRepository = require('../../lib/crud/crud-repository');
+const db = require('../../db');
 const Employee = require('./model');
 const { COLUMNS } = require('./fields');
 const { whereAnyOf, whereDateBetween } = require('../../lib/list-query');
@@ -32,19 +33,28 @@ class EmployeeRepository extends CrudRepository {
     return query
       .join('departments as d', 'd.department_id', 'employees.department_id')
       .join('branches as b', 'b.branch_id', 'd.branch_id')
-      .leftJoin('shifts as s', 's.shift_id', 'employees.shift_id')
       .leftJoin('users as u', 'u.employee_id', 'employees.employee_id')
+      .leftJoin('vacation_entitlements as v', (join) =>
+        join
+          .on('v.employee_id', 'employees.employee_id')
+          .andOn('v.status', db.raw('?', 'active'))
+          .andOn('v.period_start', '<=', db.raw('CURRENT_DATE'))
+          .andOn('v.period_end', '>=', db.raw('CURRENT_DATE'))
+      )
       .orderBy(employeeOrder('employees.employee_id', scope))
       .select(
+        'employees.employee_id',
         'employees.employee_number',
         'employees.employee_name',
-        'b.code as branch_code',
-        'd.department_name',
-        's.shift_name',
+        'b.branch_name',
         'employees.start_date',
         'employees.birth_date',
         'u.email',
-        'employees.status'
+        'employees.status',
+        'v.total_days',
+        'v.used_days',
+        'v.used_hours',
+        db.raw("to_char(CURRENT_DATE, 'YYYY-MM-DD') AS today")
       );
   }
 

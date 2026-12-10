@@ -19,7 +19,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     title: 'Gestión',
     items: [
-      { path: '/empleados', label: 'Empleados', title: 'Empleados', icon: 'users', permission: 'employees:view' },
+      { path: '/empleados', label: 'Trabajadores', title: 'Trabajadores', icon: 'users', permission: 'employees:view' },
       { path: '/solicitudes', label: 'Solicitudes', title: 'Solicitudes', icon: 'inbox', permission: 'requests:view' },
       { path: '/calendario', label: 'Calendario', title: 'Calendario', icon: 'calendar', permission: 'calendar:view' },
       { path: '/dias', label: 'Días', title: 'Días de vacaciones', icon: 'pie-chart', permission: 'balances:view' },

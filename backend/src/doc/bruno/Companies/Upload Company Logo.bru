@@ -1,0 +1,23 @@
+meta {
+  name: Upload Company Logo
+  type: http
+  seq: 6
+}
+
+put {
+  url: {{baseUrl}}/api/v1/companies/1/logo
+  body: file
+  auth: inherit
+}
+
+headers {
+  Content-Type: image/png
+}
+
+docs {
+  Sube el logotipo de la empresa como cuerpo binario (PNG o JPG, hasta `COMPANY_LOGO_MAX_BYTES`). Solo Superusuario.
+
+  Errores: `415` si el tipo no es PNG o JPG. `413` si pesa mas del limite. `422 INVALID_LOGO` si el contenido no es una imagen PNG o JPG.
+
+  `GET /api/v1/companies/{id}/logo` devuelve la imagen sin sesion; `404 LOGO_NOT_FOUND` si la empresa no tiene logotipo.
+}

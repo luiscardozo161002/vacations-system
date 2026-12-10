@@ -10,7 +10,7 @@ export function ClearFilters({ active, onClear }: ClearFiltersProps) {
   if (!active) return null;
 
   return (
-    <Button variant="ghost" size="sm" onClick={onClear}>
+    <Button variant="soft" size="sm" onClick={onClear}>
       <Icon name="x" /> Limpiar filtros
     </Button>
   );

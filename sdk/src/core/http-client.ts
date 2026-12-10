@@ -100,13 +100,14 @@ export class HttpClient {
 
   private send(path: string, options: RequestOptions): Promise<Response> {
     const headers: Record<string, string> = {};
-    if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+    const { body } = options;
+    if (body !== undefined) headers['Content-Type'] = body instanceof Blob ? body.type : 'application/json';
 
     return fetch(`${this.apiUrl}${path}${buildQueryString(options.query)}`, {
       method: options.method ?? 'GET',
       headers,
       credentials: 'include',
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: body === undefined || body instanceof Blob ? body : JSON.stringify(body),
       signal: options.signal,
     });
   }

@@ -33,10 +33,10 @@ describe('useRecordForm', () => {
     const { result } = renderHook(() => useRecordForm());
 
     act(() => result.current.open());
-    act(() => result.current.saved('Empleado creado.'));
+    act(() => result.current.saved('Trabajador creado.'));
 
     expect(result.current.isOpen).toBe(false);
-    expect(vi.mocked(toast).mock.calls[0][0]).toBe('Empleado creado.');
+    expect(vi.mocked(toast).mock.calls[0][0]).toBe('Trabajador creado.');
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 });

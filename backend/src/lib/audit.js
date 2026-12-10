@@ -27,7 +27,7 @@ class AuditLog {
   }
 
   changesOf(payload) {
-    if (!payload || typeof payload !== 'object') return null;
+    if (!payload || typeof payload !== 'object' || Buffer.isBuffer(payload)) return null;
     return Object.fromEntries(Object.entries(payload).filter(([field]) => !config.audit.secretFields.includes(field)));
   }
 

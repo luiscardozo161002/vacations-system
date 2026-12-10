@@ -30,7 +30,7 @@ class ApiRoutes {
     return { auth: requires(...[permission].flat()) };
   }
 
-  route({ method, path, description, notes, permission, validate, handler, plugins }) {
+  route({ method, path, description, notes, permission, validate, payload, handler, plugins }) {
     return {
       method,
       path,
@@ -41,6 +41,7 @@ class ApiRoutes {
         tags: ['api', this.tag],
         ...this.authOptions(permission),
         ...(validate && { validate }),
+        ...(payload && { payload }),
       },
       handler,
     };

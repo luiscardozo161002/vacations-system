@@ -16,7 +16,7 @@ const valid: EmployeeValues = {
 const errorsFor = (changes: Partial<EmployeeValues>) => validateEmployee({ ...valid, ...changes }, TODAY);
 
 describe('validateEmployee', () => {
-  it('acepta un empleado válido, con o sin correo', () => {
+  it('acepta un trabajador válido, con o sin correo', () => {
     expect(errorsFor({})).toEqual({});
     expect(errorsFor({ email: 'laura@empresa.com' })).toEqual({});
   });
@@ -28,8 +28,8 @@ describe('validateEmployee', () => {
     expect(errorsFor({ employee_name: '4545 Luis' }).employee_name).toMatch(/solo admite letras/);
   });
 
-  it('exige exactamente 4 dígitos en el número de empleado', () => {
-    expect(errorsFor({ employee_number: '' }).employee_number).toBe('Escribe el número de empleado');
+  it('exige exactamente 4 dígitos en el número de trabajador', () => {
+    expect(errorsFor({ employee_number: '' }).employee_number).toBe('Escribe el número de trabajador');
     expect(errorsFor({ employee_number: '12' }).employee_number).toMatch(/exactamente 4 dígitos/);
     expect(errorsFor({ employee_number: '12a4' }).employee_number).toMatch(/exactamente 4 dígitos/);
   });
@@ -46,7 +46,7 @@ describe('validateEmployee', () => {
     expect(errorsFor({ start_date: '2026-13-45' }).start_date).toBe('La fecha de ingreso no es válida');
   });
 
-  it('la fecha de nacimiento es opcional y el empleado debe tener entre 15 y 100 años', () => {
+  it('la fecha de nacimiento es opcional y el trabajador debe tener entre 15 y 100 años', () => {
     expect(errorsFor({ birth_date: '' }).birth_date).toBeUndefined();
     expect(errorsFor({ birth_date: '1990-06-15' }).birth_date).toBeUndefined();
     expect(errorsFor({ birth_date: '2011-11-19' }).birth_date).toBeUndefined();

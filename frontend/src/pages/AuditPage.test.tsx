@@ -71,7 +71,7 @@ describe('AuditPage', () => {
     expect(screen.getByText('Sesión')).toBeTruthy();
   });
 
-  it('el detalle trae el empleado, el dispositivo, la petición y los datos enviados', async () => {
+  it('el detalle trae el trabajador, el dispositivo, la petición y los datos enviados', async () => {
     renderPage();
     await screen.findByText('Aprobó una ausencia');
 
@@ -83,7 +83,7 @@ describe('AuditPage', () => {
     expect(detail.textContent).toContain('Chrome en Windows');
     expect(detail.textContent).toContain('10.0.0.8');
     expect(detail.textContent).toContain('POST /api/v1/notices/{noticeId}/approve');
-    expect(detail.textContent).toContain('Comentarios');
+    expect(detail.textContent).toContain('Observaciones');
     expect(detail.textContent).toContain('Con gusto');
     expect(detail.textContent).toContain('Incluye sábado');
   });

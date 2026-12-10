@@ -38,7 +38,7 @@ interface ProfileData {
 }
 
 const passwordState = (account: EmployeeAccount): string => {
-  if (!account.must_change_password) return 'Definida por el empleado';
+  if (!account.must_change_password) return 'Definida por el trabajador';
   const expires = account.temporary_password_expires_at ?? '';
   return new Date(expires) < new Date() ? 'Temporal vencida' : `Temporal, vence ${formatDate(expires)}`;
 };
@@ -101,7 +101,7 @@ export function EmployeeProfile({ employee, departmentName, shiftName, onClose }
   return (
     <>
       <Drawer
-        title="Perfil del empleado"
+        title="Perfil del trabajador"
         onClose={onClose}
         footer={
           <Button variant="secondary" onClick={onClose}>
@@ -191,7 +191,11 @@ export function EmployeeProfile({ employee, departmentName, shiftName, onClose }
           Historial de movimientos
         </CardTitle>
         {data?.history.length ? (
-          data.history.map((notice) => <NoticeRow key={notice.notice_id} notice={notice} />)
+          <div className="max-h-72 overflow-y-auto pr-1">
+            {data.history.map((notice) => (
+              <NoticeRow key={notice.notice_id} notice={notice} />
+            ))}
+          </div>
         ) : (
           <EmptyState message={data ? 'Sin movimientos registrados.' : 'Cargando...'} />
         )}

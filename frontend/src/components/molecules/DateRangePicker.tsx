@@ -139,7 +139,7 @@ export function DateRangePicker({ id, value, onChange, min, workingWeekdays, inv
                 checked={draft[key]}
                 onCheckedChange={(checked) => setDraft((prev) => ({ ...prev, [key]: checked === true }))}
               >
-                Habilitar día {name} para este empleado
+                Habilitar día {name} para este trabajador
               </CheckboxRow>
             ))}
           <Button className="mt-3 w-full" onClick={accept}>

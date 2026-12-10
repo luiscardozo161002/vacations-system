@@ -4,6 +4,7 @@ const NULL_BYTE = '\u0000';
 
 const hasNullByte = (value) => {
   if (typeof value === 'string') return value.includes(NULL_BYTE);
+  if (Buffer.isBuffer(value)) return false;
   if (value && typeof value === 'object') return Object.entries(value).some(([key, item]) => hasNullByte(key) || hasNullByte(item));
   return false;
 };

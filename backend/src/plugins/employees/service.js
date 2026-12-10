@@ -5,41 +5,59 @@ const access = require('./access');
 const accessNotifier = require('./access-notifier');
 const rollover = require('../vacation-entitlements/rollover');
 const csv = require('../../lib/csv');
+const employeeDetails = require('../../lib/employee-details');
+const { elapsed, tenure } = require('../../lib/elapsed');
+const { toTotalHours, splitHours } = require('../../lib/balance');
+const { toMexicanDate } = require('../../lib/mexican-date');
 const { AppError } = require('../../lib/app-error');
 const { EDITABLE_FIELDS } = require('./fields');
 
 const EXPORT_HEADERS = [
-  'Número',
-  'Nombre',
-  'Sede',
-  'Departamento',
-  'Turno',
-  'Fecha de ingreso',
-  'Fecha de nacimiento',
-  'Correo',
-  'Estado',
+  'NÚMERO DE TRABAJADOR',
+  'NOMBRE COMPLETO',
+  'SEDE',
+  'FECHA DE INGRESO',
+  'FECHA DE NACIMIENTO',
+  'CORREO',
+  'ANTIGÜEDAD',
+  'EDAD',
+  'DÍAS OTORGADOS',
+  'DÍAS USADOS',
+  'DÍAS DISPONIBLES',
+  'HORAS USADAS',
+  'HORAS DISPONIBLES',
+  'ESTADO',
 ];
 const STATUS_LABELS = { active: 'Activo', inactive: 'Inactivo' };
-
-const toMexicanDate = (iso) => iso.split('-').reverse().join('/');
 
 class EmployeeService extends CrudService {
   async exportCsv(filters, scope) {
     const rows = await this.repository.exportRows(filters, scope);
+    const details = await employeeDetails.find(rows.map((row) => row.employee_id));
     return csv.write([
       EXPORT_HEADERS,
-      ...rows.map((row) => [
-        row.employee_number,
-        row.employee_name,
-        row.branch_code,
-        row.department_name,
-        row.shift_name,
-        toMexicanDate(row.start_date),
-        row.birth_date ? toMexicanDate(row.birth_date) : '',
-        row.email,
-        STATUS_LABELS[row.status],
-      ]),
+      ...rows.map((row) => {
+        const dailyHours = details.get(row.employee_id).daily_hours;
+        return [
+          row.employee_number,
+          row.employee_name,
+          `JO ${row.branch_name}`.toUpperCase(),
+          toMexicanDate(row.start_date),
+          row.birth_date ? toMexicanDate(row.birth_date) : '',
+          row.email,
+          tenure(row.start_date, row.today),
+          row.birth_date ? elapsed(row.birth_date, row.today).years : '',
+          ...this.balanceColumns(row, dailyHours),
+          STATUS_LABELS[row.status],
+        ];
+      }),
     ]);
+  }
+
+  balanceColumns({ total_days: total, used_days: usedDays, used_hours: usedHours }, dailyHours) {
+    if (total === null) return ['', '', '', '', ''];
+    const available = splitHours(Math.max(0, total * dailyHours - toTotalHours(usedDays, usedHours, dailyHours)), dailyHours);
+    return [total, usedDays, available.days, Number(usedHours), available.hours];
   }
 
   async findById(id, scope) {

@@ -27,7 +27,7 @@ describe('Buscador de la topbar', () => {
     );
     renderApp(<GlobalSearch />, '/dashboard');
 
-    fireEvent.change(screen.getByPlaceholderText(/Buscar empleados/), { target: { value: 'garcia' } });
+    fireEvent.change(screen.getByPlaceholderText(/Buscar trabajadores/), { target: { value: 'garcia' } });
 
     const result = await screen.findByText('Maria Garcia Hernandez');
     expect(await screen.findByText('Explotacion · 0002')).toBeTruthy();
@@ -44,7 +44,7 @@ describe('Buscador de la topbar', () => {
     employeesList.mockResolvedValue(page([]));
     renderApp(<GlobalSearch />);
 
-    fireEvent.change(screen.getByPlaceholderText(/Buscar empleados/), { target: { value: 'zzz' } });
+    fireEvent.change(screen.getByPlaceholderText(/Buscar trabajadores/), { target: { value: 'zzz' } });
 
     expect(await screen.findByText('Sin resultados para "zzz".')).toBeTruthy();
   });

@@ -59,6 +59,7 @@ describe('Bootstrap de datos base', () => {
         vacation_accrual_rules: 11,
         reasons: 8,
         employees: 2,
+        employee_shifts: 0,
         vacation_entitlements: 2,
       });
     }));
@@ -89,6 +90,31 @@ describe('Bootstrap de datos base', () => {
 
       assert.ok(Object.values(inserted).every((count) => count === 0));
       assert.equal((await trx('company').where('folio', 'JOR').first()).company_name, 'NOMBRE EDITADO');
+    }));
+
+  it('asigna el turno del archivo, también a quien ya existe sin turno, sin pisar uno asignado', () =>
+    inEmptyDatabase(async (trx) => {
+      const withShifts = path.join(directory, 'with-shifts.json');
+      fs.writeFileSync(withShifts, JSON.stringify([{ ...EMPLOYEES[0], shift: 'OFICINAS' }, { ...EMPLOYEES[1], shift: 'OPERACIONES' }]));
+      await loadBaseData(trx, { employeesFile });
+      await trx('employees').where({ employee_number: '0002' }).update({ shift_id: 1 });
+
+      const inserted = await loadBaseData(trx, { employeesFile: withShifts });
+
+      const shifts = await trx('employees').orderBy('employee_number').pluck('shift_id');
+      assert.equal(inserted.employees, 0);
+      assert.equal(inserted.employee_shifts, 1);
+      assert.deepEqual(shifts, [1, 1]);
+    }));
+
+  it('carga empleados nuevos con su turno', () =>
+    inEmptyDatabase(async (trx) => {
+      const withShifts = path.join(directory, 'new-with-shifts.json');
+      fs.writeFileSync(withShifts, JSON.stringify([{ ...EMPLOYEES[0], shift: 'OPERACIONES' }, EMPLOYEES[1]]));
+
+      await loadBaseData(trx, { employeesFile: withShifts });
+
+      assert.deepEqual(await trx('employees').orderBy('employee_number').pluck('shift_id'), [2, null]);
     }));
 
   it('trabaja sin archivo de empleados', () =>

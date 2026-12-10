@@ -6,7 +6,10 @@ import { refreshData } from '../services/query-client';
 import { usePageFilters } from '../hooks/use-page-filters';
 import { usePagedList } from '../hooks/use-paged-list';
 import { useRecordForm } from '../hooks/use-record-form';
-import { formatAbsenceRange } from '../utils/format';
+import { formatAbsenceRange, todayIso } from '../utils/format';
+import { getErrorMessage } from '../utils/get-error-message';
+import { saveFile } from '../utils/save-file';
+import { useToast } from '../hooks/use-toast';
 import { Icon } from '../components/atoms/Icon';
 import { DataTable, type Column } from '../components/organisms/DataTable';
 import { Select } from '../components/atoms/Select';
@@ -41,6 +44,8 @@ export function NoticesPage() {
   const { filters, page, setFilter, setPage, clear, active } = usePageFilters(FILTERS);
   const form = useRecordForm();
   const [selected, setSelected] = useState<Notice | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const showToast = useToast();
 
   const { reasons } = useReasons();
   const { employees } = useActiveEmployees(canRegister);
@@ -70,7 +75,7 @@ export function NoticesPage() {
   );
 
   const columns: Column<Notice>[] = [
-    { header: 'Empleado', render: (notice) => <PersonCell name={notice.employee_name} /> },
+    { header: 'Trabajador', render: (notice) => <PersonCell name={notice.employee_name} /> },
     { header: 'Motivo', render: (notice) => notice.reason_description },
     { header: 'Fecha', render: (notice) => formatAbsenceRange(notice) },
     { header: 'Estado', render: (notice) => <StatusBadge status={notice.status} /> },
@@ -86,6 +91,18 @@ export function NoticesPage() {
     },
   ];
 
+  const exportCsv = async () => {
+    setExporting(true);
+    try {
+      const { page: _page, pageSize: _pageSize, sort: _sort, ...exportFilters } = params;
+      saveFile(await sdk.notices.exportCsv(exportFilters), `avisos-${todayIso()}.csv`);
+    } catch (err) {
+      showToast(getErrorMessage(err));
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const handleChanged = () => {
     setSelected(null);
     refreshData();
@@ -97,7 +114,7 @@ export function NoticesPage() {
         title={canRegister ? 'Avisos' : 'Mis avisos'}
         subtitle={
           canRegister
-            ? 'Avisos de ausencia que Recursos Humanos registra para los empleados de sus sedes.'
+            ? 'Avisos de ausencia que Recursos Humanos registra para los trabajadores de sus sedes.'
             : 'Tus avisos de ausencia registrados por Recursos Humanos.'
         }
       >
@@ -116,6 +133,11 @@ export function NoticesPage() {
         <Select compact aria-label="Motivo" value={filters.motivo} onChange={(motivo) => setFilter({ motivo })} options={reasonOptions} />
         {canRegister && <OrgFilters idPrefix="not" filters={filters} setFilter={setFilter} />}
         <ClearFilters active={active} onClear={clear} />
+        {canRegister && (
+          <IconButton title="Exportar" onClick={exportCsv} disabled={exporting}>
+            <Icon name="download" />
+          </IconButton>
+        )}
       </Toolbar>
 
       <DataTable

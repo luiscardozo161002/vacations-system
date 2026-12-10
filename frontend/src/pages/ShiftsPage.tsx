@@ -26,7 +26,7 @@ export function ShiftsPage() {
 
   return (
     <>
-      <PageHeader title="Turnos y horarios" subtitle="Catálogo de turnos asignables a empleados.">
+      <PageHeader title="Turnos y horarios" subtitle="Catálogo de turnos asignables a trabajadores.">
         {can('shifts:create') && (
           <Button onClick={() => form.open()}>
             <Icon name="plus" /> Nuevo turno
@@ -54,7 +54,7 @@ export function ShiftsPage() {
               </CardHeader>
               <p className="text-[12.5px] text-muted">{formatBlocks(toBlocks(shift.schedule)) || 'Sin horario definido'}</p>
               <Divider />
-              <p className="text-[12.5px] text-muted">{shift.active_employees} empleados asignados</p>
+              <p className="text-[12.5px] text-muted">{shift.active_employees} trabajadores asignados</p>
             </Card>
           ))}
         </Grid>
