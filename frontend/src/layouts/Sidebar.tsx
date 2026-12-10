@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useLocation } from 'react-router';
-import type { CurrentUser } from '@vacations/sdk';
 import { LogoutConfirm } from '../features/auth/components/LogoutConfirm';
 import { config } from '../config';
 import { cn } from '../utils/cn';
@@ -10,6 +9,7 @@ import { BrandMark } from '../components/atoms/BrandMark';
 import { Icon } from '../components/atoms/Icon';
 import { IconButton } from '../components/atoms/IconButton';
 import { useAuth } from '../contexts/auth-context';
+import { companyLogoOf } from './company-logo';
 import { visibleGroups } from './navigation';
 
 interface SidebarProps {
@@ -21,12 +21,6 @@ interface SidebarProps {
   onToggleCollapsed: () => void;
   onOpenProfile: () => void;
 }
-
-const companyLogoOf = (user: CurrentUser | null | undefined): string | null => {
-  if (!user || user.role.role_code === 'SUPERUSER') return null;
-  const logos = new Set(user.branches.map((branch) => branch.company_logo));
-  return logos.size === 1 ? [...logos][0] : null;
-};
 
 export function Sidebar({ collapsed, mobileOpen, displayName, roleLabel, onNavigate, onToggleCollapsed, onOpenProfile }: SidebarProps) {
   const { logout, can, user } = useAuth();
