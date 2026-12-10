@@ -15,6 +15,18 @@ const LINK_VACATION_NOTICES = `
     AND n.absence_start_date BETWEEN ve.period_start AND ve.period_end
 `;
 
+const ADD_USED_TIME = (marks) => `
+  UPDATE vacation_entitlements ve
+  SET used_days = ve.used_days + taken.days, used_hours = ve.used_hours + taken.hours
+  FROM (
+    SELECT entitlement_id, SUM(days_taken) AS days, SUM(hours_taken) AS hours
+    FROM notices
+    WHERE entitlement_id IS NOT NULL AND notice_id IN (${marks})
+    GROUP BY entitlement_id
+  ) taken
+  WHERE taken.entitlement_id = ve.entitlement_id
+`;
+
 const SUM_USED_TIME = `
   UPDATE vacation_entitlements ve
   SET used_days = taken.days, used_hours = taken.hours
@@ -95,7 +107,7 @@ const applyRemainingFromNotes = async (knex, notices) => {
   }
 };
 
-const importNotices = async (knex, notices) => {
+const buildRows = async (knex, notices) => {
   const employees = await idsBy(knex, 'employees', 'employee_number', 'employee_id');
   const reasons = await idsBy(knex, 'reasons', 'description', 'reason_id');
   const managers = await findManagers(knex);
@@ -107,6 +119,12 @@ const importNotices = async (knex, notices) => {
     return toNotice(notice, employeeId, reasons.get(notice.reason), managers.get(employeeId));
   });
 
+  return { registered, rows };
+};
+
+const importNotices = async (knex, notices) => {
+  const { registered, rows } = await buildRows(knex, notices);
+
   await knex.batchInsert('notices', rows, BATCH_SIZE);
   await knex.raw(LINK_VACATION_NOTICES);
   await knex.raw(SUM_USED_TIME);
@@ -114,11 +132,49 @@ const importNotices = async (knex, notices) => {
 
   return { imported: rows.length, skipped: notices.length - rows.length };
 };
+const noticeKey = (employeeNumber, reason, noticeDate, startDate, endDate) =>
+  [employeeNumber, reason, noticeDate, startDate, endDate].join('|');
 
-const importNoticesOnce = async (knex, notices) => {
-  const { total } = await knex('notices').count('* as total').first();
-  if (Number(total) > 0) throw new Error('La tabla de avisos ya tiene registros; esta carga solo se hace una vez, en una base sin avisos');
-  return importNotices(knex, notices);
+const countLoaded = async (knex) => {
+  const rows = await knex('notices as n')
+    .join('employees as e', 'e.employee_id', 'n.employee_id')
+    .join('reasons as r', 'r.reason_id', 'n.reason_id')
+    .where('n.kind', 'notice')
+    .select(
+      'e.employee_number',
+      'r.description',
+      knex.raw('n.request_date::date::text AS notice_date'),
+      knex.raw('n.absence_start_date::text AS start_date'),
+      knex.raw('n.absence_end_date::text AS end_date')
+    );
+
+  const counts = new Map();
+  rows.forEach((row) => {
+    const key = noticeKey(String(row.employee_number), row.description, row.notice_date, row.start_date, row.end_date);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  });
+  return counts;
 };
 
-module.exports = { importNotices, importNoticesOnce };
+const importMissingNotices = async (knex, notices) => {
+  const loaded = await countLoaded(knex);
+  const missing = notices.filter((notice) => {
+    const key = noticeKey(notice.employee_number, notice.reason, notice.notice_date, notice.start_date, notice.end_date);
+    const left = loaded.get(key) ?? 0;
+    if (left > 0) loaded.set(key, left - 1);
+    return left === 0;
+  });
+  const { registered, rows } = await buildRows(knex, missing);
+  const result = { imported: rows.length, skipped: missing.length - rows.length, already: notices.length - missing.length };
+  if (rows.length === 0) return result;
+
+  const ids = (await knex.batchInsert('notices', rows, BATCH_SIZE).returning('notice_id')).map((row) => row.notice_id ?? row);
+  const marks = ids.map(() => '?').join(', ');
+  await knex.raw(`${LINK_VACATION_NOTICES} AND n.notice_id IN (${marks})`, ids);
+  await knex.raw(ADD_USED_TIME(marks), ids);
+  await applyRemainingFromNotes(knex, registered);
+
+  return result;
+};
+
+module.exports = { importNotices, importMissingNotices };
