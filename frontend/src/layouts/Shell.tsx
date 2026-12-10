@@ -4,7 +4,9 @@ import { cn } from '../utils/cn';
 import { config } from '../config';
 import { Toaster } from '../components/organisms/Toaster';
 import { useAuth } from '../contexts/auth-context';
+import { useFavicon } from '../hooks/use-favicon';
 import { ProfileDrawer } from '../features/auth/components/ProfileDrawer';
+import { companyLogoOf } from './company-logo';
 import { ROLE_LABELS } from './navigation';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
@@ -17,6 +19,8 @@ export function Shell() {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSED_KEY) === '1');
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+
+  useFavicon(companyLogoOf(user));
 
   const displayName = user?.employee?.employee_name ?? user?.username ?? '';
   const roleLabel = user ? (ROLE_LABELS[user.role.role_code] ?? user.role.description) : '';
