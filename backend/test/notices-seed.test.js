@@ -3,7 +3,7 @@ require('./env');
 const { describe, it, after } = require('node:test');
 const assert = require('node:assert/strict');
 const db = require('../src/db');
-const { importNotices } = require('../src/db/notices-data');
+const { importNotices, importNoticesOnce } = require('../src/db/notices-data');
 
 const ROLLBACK = Symbol('rollback');
 const CARLOS = { id: 3, number: '0003' };
@@ -133,5 +133,15 @@ describe('Carga de avisos desde el archivo de semilla', () => {
   it('rechaza un motivo que no existe', () =>
     inRolledBackTransaction(async (trx) => {
       await assert.rejects(importNotices(trx, [notice({ reason: 'Inventado' })]), /unknown reason: Inventado/);
+    }));
+
+  it('la carga única se niega si ya hay avisos y los carga si la tabla está vacía', () =>
+    inRolledBackTransaction(async (trx) => {
+      await assert.rejects(importNoticesOnce(trx, [notice()]), /ya tiene registros/);
+
+      await trx('notices').del();
+      const result = await importNoticesOnce(trx, [notice(), notice({ employee_number: '9999' })]);
+
+      assert.deepEqual(result, { imported: 1, skipped: 1 });
     }));
 });
