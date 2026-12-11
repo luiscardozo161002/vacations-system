@@ -1,7 +1,21 @@
-import { useState, type InputHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { useState, type ChangeEvent, type InputHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { cn } from '../../utils/cn';
 import { control } from './control';
 import { Icon } from './Icon';
+
+interface CaseProps {
+  keepCase?: boolean;
+}
+
+const toUpperCase = (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+  const field = event.target;
+  const upper = field.value.toUpperCase();
+  if (upper === field.value) return;
+
+  const { selectionStart, selectionEnd } = field;
+  field.value = upper;
+  field.setSelectionRange(selectionStart, selectionEnd);
+};
 
 function PasswordInput({ className, disabled, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   const [visible, setVisible] = useState(false);
@@ -28,11 +42,25 @@ function PasswordInput({ className, disabled, ...props }: InputHTMLAttributes<HT
   );
 }
 
-export function Input({ className, type, ...props }: InputHTMLAttributes<HTMLInputElement>) {
-  if (type === 'password') return <PasswordInput className={className} {...props} />;
-  return <input type={type} className={cn(control, 'h-[38px] px-3', className)} {...props} />;
+export function Input({ className, type, keepCase, onChange, ...props }: InputHTMLAttributes<HTMLInputElement> & CaseProps) {
+  if (type === 'password') return <PasswordInput className={className} onChange={onChange} {...props} />;
+
+  const upcases = !keepCase && (type === undefined || type === 'text');
+  const handleChange = upcases
+    ? (event: ChangeEvent<HTMLInputElement>) => {
+        toUpperCase(event);
+        onChange?.(event);
+      }
+    : onChange;
+  return <input type={type} className={cn(control, 'h-[38px] px-3', className)} onChange={handleChange} {...props} />;
 }
 
-export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea className={cn(control, 'resize-y px-3 py-2.5', className)} {...props} />;
+export function Textarea({ className, keepCase, onChange, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement> & CaseProps) {
+  const handleChange = keepCase
+    ? onChange
+    : (event: ChangeEvent<HTMLTextAreaElement>) => {
+        toUpperCase(event);
+        onChange?.(event);
+      };
+  return <textarea className={cn(control, 'resize-y px-3 py-2.5', className)} onChange={handleChange} {...props} />;
 }

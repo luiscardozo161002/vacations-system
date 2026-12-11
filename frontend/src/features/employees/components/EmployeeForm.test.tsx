@@ -43,7 +43,7 @@ describe('Alta de trabajador', () => {
     type('Nombre completo', 'Luis 45');
 
     expect((screen.getByLabelText('Número de trabajador') as HTMLInputElement).value).toBe('1234');
-    expect((screen.getByLabelText('Nombre completo') as HTMLInputElement).value).toBe('Luis ');
+    expect((screen.getByLabelText('Nombre completo') as HTMLInputElement).value).toBe('LUIS ');
   });
 
   it('al enviar vacío muestra qué falló en cada campo y no llama a la API', () => {
@@ -80,7 +80,7 @@ describe('Alta de trabajador', () => {
 
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith('Trabajador creado.', undefined));
     const payload = create.mock.calls[0][0];
-    expect(payload).toMatchObject({ employee_name: 'Laura Hernández', employee_number: '1234', department_id: 1, shift_id: null });
+    expect(payload).toMatchObject({ employee_name: 'LAURA HERNÁNDEZ', employee_number: '1234', department_id: 1, shift_id: null });
     expect(payload).not.toHaveProperty('folio');
     expect(payload.birth_date).toBeUndefined();
   });
@@ -177,7 +177,7 @@ describe('Edición de trabajador', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Guardar cambios' }).at(-1)!);
 
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith('Trabajador actualizado.'));
-    expect(update).toHaveBeenCalledWith(7, expect.objectContaining({ employee_name: 'Juan Perez Lopez Jr', employee_number: '0001' }));
+    expect(update).toHaveBeenCalledWith(7, expect.objectContaining({ employee_name: 'JUAN PEREZ LOPEZ JR', employee_number: '0001' }));
   });
 
   it('no guarda si un cambio deja un dato inválido', () => {

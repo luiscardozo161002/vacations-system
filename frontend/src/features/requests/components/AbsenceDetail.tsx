@@ -13,6 +13,7 @@ import { useToast } from '../../../hooks/use-toast';
 import { BreakdownBox } from './BreakdownBox';
 import { BalanceBadges } from './BalanceBadges';
 import { NoticeRow } from './NoticeRow';
+import { PdfPreview } from './PdfPreview';
 import { Button } from '../../../components/atoms/Button';
 import { KeyValue, KeyValueGrid } from '../../../components/molecules/KeyValue';
 import { Avatar } from '../../../components/atoms/Avatar';
@@ -26,6 +27,7 @@ interface AbsenceDetailProps {
   can: (permission: string) => boolean;
   onClose: () => void;
   onChanged: () => void;
+  onEdit: (notice: Notice) => void;
 }
 
 const LABELS = {
@@ -45,7 +47,7 @@ const LABELS = {
   },
 } as const;
 
-export function AbsenceDetail({ notice, user, can, onClose, onChanged }: AbsenceDetailProps) {
+export function AbsenceDetail({ notice, user, can, onClose, onChanged, onEdit }: AbsenceDetailProps) {
   const labels = LABELS[notice.kind];
   const showToast = useToast();
   const [confirming, setConfirming] = useState<Action | null>(null);
@@ -57,6 +59,7 @@ export function AbsenceDetail({ notice, user, can, onClose, onChanged }: Absence
   const allows = (action: Action) => isReviewer && user.review_actions.includes(action);
   const canPreview = isPending && (can('requests:create') || can('notices:create'));
 
+  const canEdit = (isPending || notice.status === 'approved') && (can('requests:update') || can('notices:update'));
   const canApprove = isPending && allows('approve');
   const canReject = isPending && allows('reject');
   const canCancel = isReviewer
@@ -119,19 +122,25 @@ export function AbsenceDetail({ notice, user, can, onClose, onChanged }: Absence
   };
 
   const canDownload = notice.status === 'approved';
-  const hasActions = canApprove || canReject || canCancel || canDownload;
+  const hasActions = canApprove || canReject || canCancel || canDownload || canEdit;
 
   return (
     <>
       <Drawer
         title={labels.title}
         onClose={onClose}
+        aside={canDownload ? <PdfPreview noticeId={notice.notice_id} /> : undefined}
         footer={
           hasActions ? (
             <>
               {canDownload && (
                 <Button variant="secondary" onClick={downloadPdf} disabled={working}>
                   <Icon name="download" /> Descargar PDF
+                </Button>
+              )}
+              {canEdit && (
+                <Button variant="secondary" onClick={() => onEdit(notice)} disabled={working}>
+                  <Icon name="edit" /> Editar
                 </Button>
               )}
               {canCancel && (

@@ -94,7 +94,7 @@ export function ProfileDrawer({ user, roleLabel, onClose }: ProfileDrawerProps) 
           <p className="text-[12.5px] text-muted">{roleLabel}</p>
         </div>
       </div>
-      <TextField id="pf-name" label="Nombre de usuario" value={username} onChange={setUsername} maxLength={50} />
+      <TextField id="pf-name" label="Nombre de usuario" value={username} onChange={setUsername} maxLength={50} keepCase />
       <TextField
         id="pf-email"
         label="Correo electrónico"

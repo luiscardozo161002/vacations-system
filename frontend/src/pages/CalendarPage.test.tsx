@@ -4,19 +4,20 @@ import { MemoryRouter } from 'react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Calendar } from '@vacations/sdk';
 import { queryClient } from '../services/query-client';
-import { personHue } from '../utils/calendar';
+import { reasonHue } from '../utils/calendar';
 import { CalendarPage } from './CalendarPage';
 
 const { get } = vi.hoisted(() => ({ get: vi.fn() }));
 
 vi.mock('../services/sdk', () => ({ sdk: { calendar: { get } } }));
 
-const absence = (notice_id: number, employee_id: number, employee_name: string, status: 'approved' | 'pending') => ({
+const absence = (notice_id: number, employee_id: number, employee_name: string, status: 'approved' | 'pending', reason_id = 5, reason_description = 'Vacaciones') => ({
   notice_id,
   employee_id,
   employee_name,
   department_name: 'Explotacion',
-  reason_description: 'Vacaciones',
+  reason_id,
+  reason_description,
   kind: 'request' as const,
   status,
   absence_start_date: '2026-11-03',
@@ -30,7 +31,7 @@ const calendar: Calendar = {
   from: '2026-11-01',
   to: '2026-11-30',
   holidays: [],
-  absences: [absence(1, 1, 'Juan Perez', 'approved'), absence(2, 2, 'Maria Garcia', 'pending')],
+  absences: [absence(1, 1, 'Juan Perez', 'approved'), absence(2, 2, 'Maria Garcia', 'pending', 1, 'Permiso Personal'), absence(3, 3, 'Luis Soto', 'approved')],
 };
 
 const renderPage = () =>
@@ -49,17 +50,27 @@ describe('CalendarPage', () => {
     get.mockResolvedValue(calendar);
   });
 
-  it('da a cada persona su propio color', async () => {
+  it('pinta a cada persona con el color de su motivo de ausencia', async () => {
     renderPage();
 
-    const juan = (await screen.findByText('Juan')).style.getPropertyValue('--hue');
-    const maria = screen.getByText('Maria').style.getPropertyValue('--hue');
+    const hueOf = (name: string) => screen.getByText(name).style.getPropertyValue('--hue');
+    await screen.findByText('Juan');
 
-    expect(juan).toBe(String(personHue(1)));
-    expect(maria).toBe(String(personHue(2)));
-    expect(juan).not.toBe(maria);
+    expect(hueOf('Juan')).toBe(String(reasonHue(5)));
+    expect(hueOf('Luis')).toBe(hueOf('Juan'));
+    expect(hueOf('Maria')).toBe(String(reasonHue(1)));
+    expect(hueOf('Maria')).not.toBe(hueOf('Juan'));
   });
 
+  it('muestra una leyenda con los motivos del mes y su color', async () => {
+    renderPage();
+    await screen.findByText('Juan');
+
+    const legend = screen.getByLabelText('Motivos de ausencia');
+
+    expect(legend.textContent).toBe('Permiso PersonalVacaciones');
+    expect((legend.children[1] as HTMLElement).style.getPropertyValue('--hue')).toBe(String(reasonHue(5)));
+  });
   it('marca las solicitudes pendientes con borde punteado y lo dice en su título', async () => {
     renderPage();
 
@@ -81,11 +92,11 @@ describe('CalendarPage', () => {
   });
 });
 
-describe('personHue', () => {
-  it('es estable y distinto para trabajadores distintos', () => {
-    const hues = Array.from({ length: 12 }, (_, index) => personHue(index + 1));
+describe('reasonHue', () => {
+  it('da un color distinto a cada motivo y es estable', () => {
+    const hues = Array.from({ length: 8 }, (_, index) => reasonHue(index + 1));
 
-    expect(personHue(5)).toBe(personHue(5));
+    expect(reasonHue(5)).toBe(reasonHue(5));
     expect(new Set(hues).size).toBe(hues.length);
   });
 });

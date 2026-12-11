@@ -43,7 +43,7 @@ export function UserForm({ roles, onClose, onSaved }: UserFormProps) {
       onClose={onClose}
       onSubmit={handleSubmit}
     >
-      <TextField id="u-username" label="Usuario" value={username} onChange={setUsername} maxLength={50} required />
+      <TextField id="u-username" label="Usuario" value={username} onChange={setUsername} maxLength={50} required keepCase />
       <TextField id="u-email" label="Correo" type="email" value={email} onChange={setEmail} maxLength={120} required />
       <SelectField
         id="u-role"

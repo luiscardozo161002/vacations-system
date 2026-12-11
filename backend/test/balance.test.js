@@ -447,9 +447,37 @@ describe('Edición', () => {
     assert.equal(res.result.days_taken, 5);
   });
 
-  it('una aprobada ya no cambia de fechas', async () => {
+  it('una aprobada cambia de fechas y su saldo se devuelve y se vuelve a descontar', async () => {
     const request = (await call('EMPLOYEE', 'POST', '/notices', vacation(MONDAY))).result;
     await call('USER', 'POST', `/notices/${request.notice_id}/approve`);
+    assert.deepEqual(await usedBalance(), { used_days: 6, used_hours: 0 });
+
+    const longer = await call('USER', 'PATCH', `/notices/${request.notice_id}`, { absence_end_date: FRIDAY });
+    assert.equal(longer.statusCode, 200);
+    assert.equal(longer.result.days_taken, 5);
+    assert.equal(longer.result.status, 'approved');
+    assert.deepEqual(await usedBalance(), { used_days: 10, used_hours: 0 });
+
+    const shorter = await call('USER', 'PATCH', `/notices/${request.notice_id}`, { absence_end_date: MONDAY });
+    assert.equal(shorter.result.days_taken, 1);
+    assert.deepEqual(await usedBalance(), { used_days: 6, used_hours: 0 });
+  });
+
+  it('una aprobada que ya no cabe en el saldo se queda como estaba', async () => {
+    const request = (await call('EMPLOYEE', 'POST', '/notices', vacation(MONDAY))).result;
+    await call('USER', 'POST', `/notices/${request.notice_id}/approve`);
+
+    const res = await call('USER', 'PATCH', `/notices/${request.notice_id}`, { absence_end_date: NEXT_FRIDAY });
+
+    assert.equal(res.statusCode, 422);
+    assert.equal(res.result.error.code, 'INSUFFICIENT_BALANCE');
+    assert.deepEqual(await usedBalance(), { used_days: 6, used_hours: 0 });
+    assert.equal((await db('notices').where('notice_id', request.notice_id).first()).days_taken, 1);
+  });
+
+  it('una cancelada ya no cambia de fechas', async () => {
+    const request = (await call('EMPLOYEE', 'POST', '/notices', vacation(MONDAY))).result;
+    await call('USER', 'POST', `/notices/${request.notice_id}/cancel`);
     const res = await call('USER', 'PATCH', `/notices/${request.notice_id}`, { absence_end_date: FRIDAY });
 
     assert.equal(res.statusCode, 409);

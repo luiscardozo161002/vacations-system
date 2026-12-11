@@ -12,7 +12,7 @@ import { Card, CardHeader, CardTitle } from '../components/molecules/Card';
 import { FieldError } from '../components/atoms/FieldText';
 import { cn } from '../utils/cn';
 import { DayPill } from '../features/calendar/components/DayPill';
-import { MONTH_NAMES, WEEKDAYS, monthCells, monthOf, personHue, toIso } from '../utils/calendar';
+import { MONTH_NAMES, WEEKDAYS, monthCells, monthOf, reasonHue, toIso } from '../utils/calendar';
 
 const FILTERS = { mes: '' };
 
@@ -36,6 +36,12 @@ const groupByDate = (calendar: Calendar | undefined) => {
   return { absences, holidays };
 };
 
+const reasonsOf = (calendar: Calendar | undefined) => {
+  const reasons = new Map<number, string>();
+  calendar?.absences.forEach((absence) => reasons.set(absence.reason_id, absence.reason_description));
+  return [...reasons].sort(([a], [b]) => a - b);
+};
+
 export function CalendarPage() {
   const [filters, setFilters] = useUrlFilters(FILTERS);
   const [year, monthNumber] = (filters.mes || currentMonth()).split('-').map(Number);
@@ -49,6 +55,7 @@ export function CalendarPage() {
   const { data: calendar, error } = useApiQuery(['calendar', from, to], (signal) => sdk.calendar.get({ from, to }, { signal }));
 
   const { absences, holidays } = useMemo(() => groupByDate(calendar), [calendar]);
+  const reasons = useMemo(() => reasonsOf(calendar), [calendar]);
 
   const moveMonth = (delta: number) => {
     const month = toIso(new Date(view.year, view.month + delta, 1)).slice(0, 7);
@@ -78,6 +85,15 @@ export function CalendarPage() {
             </IconButton>
           </div>
         </CardHeader>
+        {reasons.length > 0 && (
+          <div className="mb-3.5 flex flex-wrap items-center gap-2" aria-label="Motivos de ausencia">
+            {reasons.map(([reasonId, description]) => (
+              <DayPill key={reasonId} hue={reasonHue(reasonId)} className="px-2 py-1 text-xs">
+                {description}
+              </DayPill>
+            ))}
+          </div>
+        )}
         <div className="overflow-x-auto">
           <div className="grid grid-cols-[repeat(7,minmax(120px,1fr))] border-t border-l border-line bg-surface">
             {WEEKDAYS.map((weekday, index) => (
@@ -114,7 +130,7 @@ export function CalendarPage() {
                   {entries.map((absence) => (
                     <DayPill
                       key={absence.notice_id}
-                      hue={personHue(absence.employee_id)}
+                      hue={reasonHue(absence.reason_id)}
                       pending={absence.status === 'pending'}
                       title={`${absence.employee_name} — ${absence.reason_description}${absence.status === 'pending' ? ' (pendiente de aprobación)' : ''}`}
                     >

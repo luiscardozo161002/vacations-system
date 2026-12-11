@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { Employee, NoticePreview, PreviewNoticeInput, Reason } from '@vacations/sdk';
+import type { Employee, Notice, NoticePreview, PreviewNoticeInput, Reason } from '@vacations/sdk';
 import { sdk } from '../../../services/sdk';
 import { getErrorMessage } from '../../../utils/get-error-message';
 import { useFormSubmit } from '../../../hooks/use-form-submit';
@@ -28,6 +28,7 @@ interface AbsenceFormProps {
   reasons: Reason[];
   employee?: FixedEmployee;
   employees?: Employee[];
+  notice?: Notice;
   onClose: () => void;
   onSaved: () => void;
 }
@@ -45,10 +46,27 @@ const SATURDAY = 6;
 const SUNDAY = 7;
 const NO_BUSY: TimeRange[] = [];
 
+const shortTime = (time: string) => time.slice(0, 5);
+
+const initialState = (notice: Notice): FormState => ({
+  employee_id: String(notice.employee_id),
+  reason_id: String(notice.reason_id),
+  range: {
+    start: notice.absence_start_date,
+    end: notice.absence_end_date,
+    includeSaturday: notice.include_saturday,
+    includeSunday: notice.include_sunday,
+  },
+  partial: notice.absence_start_time !== null,
+  hours: notice.absence_start_time && notice.absence_end_time ? { start: shortTime(notice.absence_start_time), end: shortTime(notice.absence_end_time) } : null,
+  remarks: notice.remarks ?? '',
+});
+
 const toPreviewInput = (
   form: FormState,
   hours: TimeRange | null,
   workingWeekdays: number[] = [],
+  ignoreNoticeId?: number,
 ): PreviewNoticeInput | null => {
   if (!form.employee_id || !form.reason_id) return null;
   const { start, end, includeSaturday, includeSunday } = form.range;
@@ -61,20 +79,25 @@ const toPreviewInput = (
     include_sunday: form.partial ? workingWeekdays.includes(SUNDAY) : includeSunday,
     absence_start_time: hours?.start ?? null,
     absence_end_time: hours?.end ?? null,
+    ignore_notice_id: ignoreNoticeId,
   };
 };
 
-export function AbsenceForm({ title, submitLabel, reasons, employee, employees = [], onClose, onSaved }: AbsenceFormProps) {
+export function AbsenceForm({ title, submitLabel, reasons, employee, employees = [], notice, onClose, onSaved }: AbsenceFormProps) {
   const vacation = reasons.find((reason) => reason.affects_vacation_balance);
-  const [form, setForm] = useState<FormState>({
-    employee_id: employee ? String(employee.employee_id) : '',
-    reason_id: String(vacation?.reason_id ?? reasons[0]?.reason_id ?? ''),
-    range: { start: nextWeekday(todayIso()), end: nextWeekday(todayIso()), includeSaturday: false, includeSunday: false },
-    partial: false,
-    hours: null,
-    remarks: '',
-  });
-  const [preview, setPreview] = useState<NoticePreview | null>(null);
+  const fixedEmployee = notice ? { employee_id: notice.employee_id, employee_name: notice.employee_name ?? '' } : employee;
+  const [form, setForm] = useState<FormState>(() =>
+    notice
+      ? initialState(notice)
+      : {
+          employee_id: employee ? String(employee.employee_id) : '',
+          reason_id: String(vacation?.reason_id ?? reasons[0]?.reason_id ?? ''),
+          range: { start: nextWeekday(todayIso()), end: nextWeekday(todayIso()), includeSaturday: false, includeSunday: false },
+          partial: false,
+          hours: null,
+          remarks: '',
+        },
+  );  const [preview, setPreview] = useState<NoticePreview | null>(null);
   const { submitting, error, setError, submit } = useFormSubmit();
 
   const employeeOptions = useMemo(
@@ -91,7 +114,7 @@ export function AbsenceForm({ title, submitLabel, reasons, employee, employees =
   const keepsChosen = form.hours && workHours && fitsWithin(form.hours, workHours) && !overlapsAny(form.hours, busy);
   const hours = form.partial && workHours ? (keepsChosen ? form.hours : firstFreeHour(workHours, busy)) : null;
 
-  const input = toPreviewInput(form, hours, preview?.working_weekdays);
+  const input = toPreviewInput(form, hours, preview?.working_weekdays, notice?.notice_id);
   const inputKey = JSON.stringify(input);
 
   useEffect(() => {
@@ -128,7 +151,10 @@ export function AbsenceForm({ title, submitLabel, reasons, employee, employees =
     }
 
     submit(async () => {
-      await sdk.notices.create({ ...input, remarks: form.remarks.trim() || null });
+      const { employee_id: _employee, ignore_notice_id: _ignored, ...changes } = input;
+      const remarks = form.remarks.trim() || null;
+      if (notice) await sdk.notices.update(notice.notice_id, { ...changes, remarks });
+      else await sdk.notices.create({ ...input, remarks });
       onSaved();
     });
   };
@@ -157,8 +183,8 @@ export function AbsenceForm({ title, submitLabel, reasons, employee, employees =
       onSubmit={handleSubmit}
     >
       <FormField label="Trabajador" htmlFor="af-employee">
-        {employee ? (
-          <Input id="af-employee" value={employee.employee_name} disabled />
+        {fixedEmployee ? (
+          <Input id="af-employee" value={fixedEmployee.employee_name} disabled />
         ) : (
           <SearchSelect
             id="af-employee"
@@ -212,7 +238,7 @@ export function AbsenceForm({ title, submitLabel, reasons, employee, employees =
       )}
       <BreakdownBox
         preview={input ? preview : null}
-        verb={employee ? 'Vas a tomar' : 'Va a tomar'}
+        verb={fixedEmployee && !notice ? 'Vas a tomar' : 'Va a tomar'}
         placeholder="Selecciona trabajador, motivo y fechas para ver el cálculo."
       />
       <FormField label="Observaciones" htmlFor="af-remarks">

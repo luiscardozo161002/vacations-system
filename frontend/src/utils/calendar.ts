@@ -65,9 +65,9 @@ export const countWorkingDays = (start: string, end: string, workingWeekdays: nu
   return count;
 };
 
-const GOLDEN_ANGLE = 137.508;
+const REASON_HUES = [215, 355, 320, 175, 140, 270, 25, 55];
 
-export const personHue = (employeeId: number) => Math.round((employeeId * GOLDEN_ANGLE) % 360);
+export const reasonHue = (reasonId: number) => REASON_HUES[(reasonId - 1) % REASON_HUES.length];
 
 export const formatNumericDate = (iso: string) => iso.split('-').reverse().join('/');
 

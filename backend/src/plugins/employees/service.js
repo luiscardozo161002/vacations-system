@@ -7,7 +7,7 @@ const rollover = require('../vacation-entitlements/rollover');
 const csv = require('../../lib/csv');
 const employeeDetails = require('../../lib/employee-details');
 const { elapsed, tenure } = require('../../lib/elapsed');
-const { toTotalHours, splitHours } = require('../../lib/balance');
+const { balanceColumns } = require('../../lib/balance');
 const { toMexicanDate } = require('../../lib/mexican-date');
 const { AppError } = require('../../lib/app-error');
 const { EDITABLE_FIELDS } = require('./fields');
@@ -47,17 +47,11 @@ class EmployeeService extends CrudService {
           row.email,
           tenure(row.start_date, row.today),
           row.birth_date ? elapsed(row.birth_date, row.today).years : '',
-          ...this.balanceColumns(row, dailyHours),
+          ...balanceColumns(row.total_days === null ? null : row, dailyHours),
           STATUS_LABELS[row.status],
         ];
       }),
     ]);
-  }
-
-  balanceColumns({ total_days: total, used_days: usedDays, used_hours: usedHours }, dailyHours) {
-    if (total === null) return ['', '', '', '', ''];
-    const available = splitHours(Math.max(0, total * dailyHours - toTotalHours(usedDays, usedHours, dailyHours)), dailyHours);
-    return [total, usedDays, available.days, Number(usedHours), available.hours];
   }
 
   async findById(id, scope) {

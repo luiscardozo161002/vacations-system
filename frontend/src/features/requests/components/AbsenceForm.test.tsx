@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import type { NoticePreview, Reason } from '@vacations/sdk';
+import type { Notice, NoticePreview, Reason } from '@vacations/sdk';
 import { nextWeekday } from '../../../utils/calendar';
 import { todayIso } from '../../../utils/format';
 import { AbsenceForm } from './AbsenceForm';
 
-const { preview, create } = vi.hoisted(() => ({ preview: vi.fn(), create: vi.fn() }));
+const { preview, create, update } = vi.hoisted(() => ({ preview: vi.fn(), create: vi.fn(), update: vi.fn() }));
 
-vi.mock('../../../services/sdk', () => ({ sdk: { notices: { preview, create } } }));
+vi.mock('../../../services/sdk', () => ({ sdk: { notices: { preview, create, update } } }));
 
 const vacation: Reason = {
   reason_id: 1,
@@ -166,5 +166,101 @@ describe('Solicitud que excede el saldo', () => {
 
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ employee_id: 1, reason_id: 1, remarks: null }));
+  });
+});
+
+const approvedNotice: Notice = {
+  notice_id: 31,
+  employee_id: 4,
+  kind: 'notice',
+  status: 'approved',
+  reason_id: 1,
+  absence_start_date: '2027-12-12',
+  absence_end_date: '2027-12-12',
+  absence_start_time: '09:00:00',
+  absence_end_time: '11:00:00',
+  remarks: 'CITA MEDICA',
+  include_saturday: false,
+  include_sunday: false,
+  days_taken: 0,
+  hours_taken: 2,
+  entitlement_id: 3,
+  created_by: 9,
+  approved_by: 9,
+  approved_at: '2026-12-01',
+  request_date: '2026-12-01',
+  employee_name: 'Maria Garcia Hernandez',
+  employee_number: '0004',
+  department_name: 'Explotacion',
+  reason_description: 'Vacaciones',
+};
+
+describe('Edición de un aviso', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    preview.mockResolvedValue({ ...withoutBalance, error: null });
+  });
+
+  const renderEdit = () => {
+    const onSaved = vi.fn();
+    render(
+      <AbsenceForm
+        title="Editar aviso"
+        submitLabel="Guardar cambios"
+        reasons={[vacation]}
+        notice={approvedNotice}
+        onClose={vi.fn()}
+        onSaved={onSaved}
+      />,
+    );
+    return onSaved;
+  };
+
+  it('abre con los datos del aviso y calcula sin contar el propio aviso', async () => {
+    renderEdit();
+
+    await waitFor(() =>
+      expect(preview).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          employee_id: 4,
+          reason_id: 1,
+          absence_start_date: '2027-12-12',
+          absence_end_date: '2027-12-12',
+          absence_start_time: '09:00',
+          absence_end_time: '11:00',
+          ignore_notice_id: 31,
+        }),
+        expect.anything(),
+      ),
+    );
+    expect((screen.getByLabelText('Trabajador') as HTMLInputElement).value).toBe('Maria Garcia Hernandez');
+    expect((screen.getByLabelText('Observaciones') as HTMLTextAreaElement).value).toBe('CITA MEDICA');
+  });
+
+  it('guarda las nuevas horas con las fechas y el motivo, sin cambiar de trabajador', async () => {
+    update.mockResolvedValue({});
+    const onSaved = renderEdit();
+    await waitFor(() => expect(preview).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByLabelText('Horario de la ausencia'));
+    fireEvent.click(screen.getByRole('button', { name: '10:00' }));
+    fireEvent.click(screen.getByRole('button', { name: '12:00' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aceptar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(create).not.toHaveBeenCalled();
+    expect(update).toHaveBeenCalledWith(
+      31,
+      expect.objectContaining({
+        reason_id: 1,
+        absence_start_date: '2027-12-12',
+        absence_end_time: '12:00',
+        absence_start_time: '10:00',
+        remarks: 'CITA MEDICA',
+      }),
+    );
+    expect(update.mock.calls[0][1]).not.toHaveProperty('employee_id');
+    expect(update.mock.calls[0][1]).not.toHaveProperty('ignore_notice_id');
   });
 });
