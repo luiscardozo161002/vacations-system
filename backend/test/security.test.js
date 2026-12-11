@@ -612,10 +612,18 @@ describe('Cookies de sesión', () => {
     assert.match(cookies.vm_refresh, /Max-Age=/i);
   });
 
-  it('sin "recordarme" la cookie de renovación muere al cerrar el navegador', async () => {
+  it('sin "recordarme" las cookies de sesión mueren al cerrar el navegador', async () => {
     const cookies = cookiesOf(await browserLogin(false));
 
     assert.doesNotMatch(cookies.vm_refresh, /Max-Age=|Expires=/i);
+    assert.doesNotMatch(cookies.vm_access, /Max-Age=|Expires=/i);
+  });
+
+  it('con "recordarme" las dos cookies sobreviven al cierre del navegador', async () => {
+    const cookies = cookiesOf(await browserLogin(true));
+
+    assert.match(cookies.vm_refresh, /Max-Age=/i);
+    assert.match(cookies.vm_access, /Max-Age=/i);
   });
 
   it('los clientes sin navegador siguen recibiendo los tokens en el cuerpo', async () => {

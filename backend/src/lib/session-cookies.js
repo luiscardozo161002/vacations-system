@@ -50,7 +50,7 @@ class SessionCookies {
   }
 
   respond(request, h, { accessToken, refreshToken, persistent, ...body }) {
-    h.state(ACCESS, accessToken, { ttl: config.auth.accessTokenTtlSeconds * SECOND_MS });
+    h.state(ACCESS, accessToken, { ttl: persistent ? config.auth.accessTokenTtlSeconds * SECOND_MS : null });
     h.state(REFRESH, refreshToken, { ttl: persistent ? config.auth.refreshTokenTtlDays * DAY_MS : null });
     return this.isBrowser(request) ? body : { ...body, accessToken, refreshToken };
   }
