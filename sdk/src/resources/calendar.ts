@@ -12,6 +12,7 @@ export interface CalendarAbsence {
   employee_id: number;
   employee_name: string;
   department_name: string;
+  reason_id: number;
   reason_description: string;
   kind: NoticeKind;
   status: Extract<NoticeStatus, 'approved' | 'pending'>;

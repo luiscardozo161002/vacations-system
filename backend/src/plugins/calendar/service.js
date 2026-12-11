@@ -43,6 +43,7 @@ class CalendarService {
         'e.shift_id',
         'e.employee_name',
         'd.department_name',
+        'n.reason_id',
         'r.description as reason_description',
         'n.kind',
         'n.status',

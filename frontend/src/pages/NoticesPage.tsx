@@ -44,6 +44,7 @@ export function NoticesPage() {
   const { filters, page, setFilter, setPage, clear, active } = usePageFilters(FILTERS);
   const form = useRecordForm();
   const [selected, setSelected] = useState<Notice | null>(null);
+  const [editing, setEditing] = useState<Notice | null>(null);
   const [exporting, setExporting] = useState(false);
   const showToast = useToast();
 
@@ -169,6 +170,25 @@ export function NoticesPage() {
           can={can}
           onClose={() => setSelected(null)}
           onChanged={handleChanged}
+          onEdit={(notice) => {
+            setSelected(null);
+            setEditing(notice);
+          }}
+        />
+      )}
+
+      {editing && reasons.length > 0 && (
+        <AbsenceForm
+          title="Editar aviso"
+          submitLabel="Guardar cambios"
+          reasons={reasons}
+          notice={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            showToast('Aviso actualizado.');
+            refreshData();
+          }}
         />
       )}
     </>

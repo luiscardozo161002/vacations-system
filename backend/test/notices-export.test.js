@@ -4,6 +4,8 @@ const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const createServer = require('../src/server');
 const db = require('../src/db');
+const employeeDetails = require('../src/lib/employee-details');
+const { splitHours } = require('../src/lib/balance');
 
 const PASSWORD = 'Vacaciones2026!';
 
@@ -45,7 +47,7 @@ describe('GET /notices/export', () => {
     assert.match(res.headers['content-disposition'], /attachment; filename="avisos-\d{4}-\d{2}-\d{2}\.csv"/);
     assert.equal(
       rows[0],
-      '"NÚMERO DE TRABAJADOR","NOMBRE COMPLETO","NÚMERO DE AVISO DE AUSENCIA","MOTIVO","FECHA INICIO DE AUSENCIA","FECHA FIN DE AUSENCIA","HORA INICIO DE AUSENCIA","HORA FIN DE AUSENCIA","OBSERVACIONES"'
+      '"NÚMERO DE TRABAJADOR","NOMBRE COMPLETO","NÚMERO DE AVISO DE AUSENCIA","MOTIVO","FECHA INICIO DE AUSENCIA","FECHA FIN DE AUSENCIA","HORA INICIO DE AUSENCIA","HORA FIN DE AUSENCIA","DÍAS OTORGADOS","DÍAS USADOS","DÍAS DISPONIBLES","HORAS USADAS","HORAS DISPONIBLES","OBSERVACIONES"'
     );
     assert.equal(rows.length - 1, Number(total.total));
   });
@@ -64,7 +66,36 @@ describe('GET /notices/export', () => {
     const rows = lines(await download('SUPERUSER', `?employee_id=${notice.employee_id}`));
 
     assert.ok(rows.length > 1);
-    assert.ok(rows.slice(1).every((row) => /"\d{2}\/\d{2}\/\d{4}","\d{2}\/\d{2}\/\d{4}","(\d{2}:\d{2})?","(\d{2}:\d{2})?","[^"]*"$/.test(row)));
+    assert.ok(rows.slice(1).every((row) => /"\d{2}\/\d{2}\/\d{4}","\d{2}\/\d{2}\/\d{4}","(\d{2}:\d{2})?","(\d{2}:\d{2})?",("[\d.]*",){5}"[^"]*"$/.test(row)));
+  });
+
+  it('trae el saldo vigente del trabajador en cada aviso', async () => {
+    await db('vacation_entitlements')
+      .where({ employee_id: 1, status: 'active' })
+      .update({
+        period_start: db.raw("CURRENT_DATE - INTERVAL '30 days'"),
+        period_end: db.raw("CURRENT_DATE + INTERVAL '300 days'"),
+        total_days: 12,
+        used_days: 5,
+        used_hours: 2,
+      });
+    const { daily_hours: dailyHours } = (await employeeDetails.find([1])).get(1);
+    const available = splitHours(12 * dailyHours - (5 * dailyHours + 2), dailyHours);
+    const rows = lines(await download('SUPERUSER', '?employee_id=1')).slice(1);
+
+    assert.ok(rows.length > 0);
+    for (const row of rows) {
+      assert.deepEqual(row.replace(/^"|"$/g, '').split('","').slice(8, 13), ['12', '5', String(available.days), '2', String(available.hours)]);
+    }
+  });
+
+  it('deja en blanco el saldo de quien no tiene un periodo vigente', async () => {
+    await db('vacation_entitlements').where({ employee_id: 1 }).update({ status: 'inactive' });
+    const rows = lines(await download('SUPERUSER', '?employee_id=1')).slice(1);
+
+    assert.ok(rows.length > 0);
+    for (const row of rows) assert.deepEqual(row.replace(/^"|"$/g, '').split('","').slice(8, 13), ['', '', '', '', '']);
+    await db('vacation_entitlements').where({ employee_id: 1 }).update({ status: 'active' });
   });
 
   it('el usuario de RH solo recibe los avisos de sus sedes', async () => {

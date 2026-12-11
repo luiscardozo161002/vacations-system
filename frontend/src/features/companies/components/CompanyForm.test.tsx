@@ -50,7 +50,7 @@ describe('CompanyForm', () => {
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith('Empresa creada.', { company_id: 9 }));
     expect(create).toHaveBeenCalledWith({
       folio: 'NEW',
-      company_name: 'Empresa Nueva SA de CV',
+      company_name: 'EMPRESA NUEVA SA DE CV',
       rfc: 'NEW010101AB1',
       phone_number: null,
       location: null,

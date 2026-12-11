@@ -7,6 +7,7 @@ import { refreshData } from '../services/query-client';
 import { usePageFilters } from '../hooks/use-page-filters';
 import { usePagedList } from '../hooks/use-paged-list';
 import { useRecordForm } from '../hooks/use-record-form';
+import { useToast } from '../hooks/use-toast';
 import { formatAbsenceRange, formatDaysHours } from '../utils/format';
 import { Icon } from '../components/atoms/Icon';
 import { DataTable, type Column } from '../components/organisms/DataTable';
@@ -38,6 +39,7 @@ const STATUS_OPTIONS = [
 
 export function RequestsPage() {
   const { user, can } = useAuth();
+  const showToast = useToast();
   const isEmployee = !can('departments:view');
   const canCreate = can('requests:create') && Boolean(user?.employee);
 
@@ -46,6 +48,7 @@ export function RequestsPage() {
   const navigate = useNavigate();
   const form = useRecordForm(canCreate && Boolean(location.state?.create));
   const [selected, setSelected] = useState<Notice | null>(null);
+  const [editing, setEditing] = useState<Notice | null>(null);
 
   const { reasons } = useReasons();
 
@@ -157,6 +160,25 @@ export function RequestsPage() {
           can={can}
           onClose={() => setSelected(null)}
           onChanged={handleChanged}
+          onEdit={(notice) => {
+            setSelected(null);
+            setEditing(notice);
+          }}
+        />
+      )}
+
+      {editing && reasons.length > 0 && (
+        <AbsenceForm
+          title="Editar solicitud de aviso de ausencia"
+          submitLabel="Guardar cambios"
+          reasons={reasons}
+          notice={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            showToast('Solicitud actualizada.');
+            refreshData();
+          }}
         />
       )}
     </>

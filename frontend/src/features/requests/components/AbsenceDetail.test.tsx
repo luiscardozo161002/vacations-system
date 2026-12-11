@@ -7,9 +7,9 @@ import { Toaster } from '../../../components/organisms/Toaster';
 import { queryClient } from '../../../services/query-client';
 import { hrUser } from '../../../test/users';
 
-const { approve, reject, preview } = vi.hoisted(() => ({ approve: vi.fn(), reject: vi.fn(), preview: vi.fn() }));
+const { approve, reject, preview, pdf } = vi.hoisted(() => ({ approve: vi.fn(), reject: vi.fn(), preview: vi.fn(), pdf: vi.fn() }));
 
-vi.mock('../../../services/sdk', () => ({ sdk: { notices: { approve, reject, preview } } }));
+vi.mock('../../../services/sdk', () => ({ sdk: { notices: { approve, reject, preview, pdf } } }));
 
 const pendingRequest: Notice = {
   notice_id: 7,
@@ -39,15 +39,17 @@ const pendingRequest: Notice = {
 
 const can = (permission: string) => hrUser.permissions.includes(permission);
 
-const renderDetail = (notice: Notice = pendingRequest) => {
+const renderDetail = (notice: Notice = pendingRequest, allows: (permission: string) => boolean = can, onEdit = vi.fn()) => {
   const onChanged = vi.fn();
   render(
     <QueryClientProvider client={queryClient}>
-      <><AbsenceDetail notice={notice} user={hrUser} can={can} onClose={vi.fn()} onChanged={onChanged} /><Toaster /></>
+      <><AbsenceDetail notice={notice} user={hrUser} can={allows} onClose={vi.fn()} onChanged={onChanged} onEdit={onEdit} /><Toaster /></>
     </QueryClientProvider>,
   );
   return onChanged;
 };
+
+const canEdit = (permission: string) => can(permission) || permission === 'notices:update';
 
 describe('Revisión de una solicitud', () => {
   beforeEach(() => {
@@ -109,11 +111,97 @@ describe('Revisión de una solicitud', () => {
   it('sin permiso de revisión no hay botones para aprobar ni rechazar', () => {
     render(
       <QueryClientProvider client={queryClient}>
-        <><AbsenceDetail notice={pendingRequest} user={hrUser} can={() => false} onClose={vi.fn()} onChanged={vi.fn()} /><Toaster /></>
+        <><AbsenceDetail notice={pendingRequest} user={hrUser} can={() => false} onClose={vi.fn()} onChanged={vi.fn()} onEdit={vi.fn()} /><Toaster /></>
       </QueryClientProvider>,
     );
 
     expect(screen.queryByRole('button', { name: 'Aprobar' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Rechazar' })).toBeNull();
+  });
+});
+
+describe('Edición de un aviso', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    preview.mockReturnValue(new Promise(() => {}));
+  });
+
+  it('quien puede editar avisos ve el botón y abre la edición del aviso', () => {
+    const onEdit = vi.fn();
+    renderDetail(pendingRequest, canEdit, onEdit);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
+
+    expect(onEdit).toHaveBeenCalledWith(pendingRequest);
+  });
+
+  it('un aviso aprobado también se puede editar', () => {
+    pdf.mockReturnValue(new Promise(() => {}));
+    renderDetail({ ...pendingRequest, status: 'approved' }, canEdit);
+
+    expect(screen.getByRole('button', { name: 'Editar' })).toBeTruthy();
+  });
+
+  it('un aviso cancelado o rechazado ya no se edita', () => {
+    renderDetail({ ...pendingRequest, status: 'cancelled' }, canEdit);
+
+    expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull();
+  });
+
+  it('sin permiso de edición no aparece el botón', () => {
+    renderDetail();
+
+    expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull();
+  });
+});
+
+describe('Vista previa del PDF', () => {
+  const approved: Notice = { ...pendingRequest, status: 'approved' };
+  const createObjectURL = vi.fn();
+  const revokeObjectURL = vi.fn();
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    preview.mockReturnValue(new Promise(() => {}));
+    createObjectURL.mockReturnValue('blob:aviso-7');
+    Object.assign(URL, { createObjectURL, revokeObjectURL });
+  });
+
+  it('un aviso aprobado muestra su PDF sin descargarlo', async () => {
+    pdf.mockResolvedValue(new Blob(['%PDF'], { type: 'application/pdf' }));
+    renderDetail(approved);
+
+    const frame = await screen.findByTitle('Vista previa del PDF');
+
+    expect(pdf).toHaveBeenCalledWith(7);
+    expect(frame.getAttribute('src')).toBe('blob:aviso-7');
+  });
+
+  it('si el PDF no se puede cargar lo avisa', async () => {
+    pdf.mockRejectedValue(new SdkHttpError(500, { error: { code: 'INTERNAL', message: 'No se pudo generar el PDF' } }));
+    renderDetail(approved);
+
+    expect(await screen.findByText('No se pudo generar el PDF')).toBeTruthy();
+  });
+
+  it('libera el PDF al cerrar el detalle', async () => {
+    pdf.mockResolvedValue(new Blob(['%PDF'], { type: 'application/pdf' }));
+    const { unmount } = render(
+      <QueryClientProvider client={queryClient}>
+        <AbsenceDetail notice={approved} user={hrUser} can={can} onClose={vi.fn()} onChanged={vi.fn()} onEdit={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    await screen.findByTitle('Vista previa del PDF');
+
+    unmount();
+
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:aviso-7');
+  });
+
+  it('una solicitud pendiente no tiene PDF que mostrar', () => {
+    renderDetail();
+
+    expect(screen.queryByTitle('Vista previa del PDF')).toBeNull();
+    expect(pdf).not.toHaveBeenCalled();
   });
 });

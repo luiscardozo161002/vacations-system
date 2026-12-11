@@ -65,6 +65,19 @@ describe('GET /calendar', () => {
     assert.deepEqual(find(operations.notice_id).dates, ['2026-10-24', '2026-10-26', '2026-10-27', '2026-10-28']);
   });
 
+  it('cada ausencia trae el motivo para pintarla con su color', async () => {
+    const [notice] = await db('notices')
+      .insert({ employee_id: 1, reason_id: 5, kind: 'request', status: 'pending', absence_start_date: '2026-10-05', absence_end_date: '2026-10-05' })
+      .returning('notice_id');
+
+    const res = await calendar('SUPERUSER', '2026-10-01', '2026-10-31');
+    await db('notices').where('notice_id', notice.notice_id).del();
+    const absence = res.result.absences.find((item) => item.notice_id === notice.notice_id);
+
+    assert.equal(absence.reason_id, 5);
+    assert.equal(absence.reason_description, 'Vacaciones');
+  });
+
   it('no marca el sábado cuando la ausencia no lo contempla', async () => {
     const [notice] = await db('notices')
       .insert({

@@ -19,4 +19,13 @@ const describe = ({ days, hours }) => {
   return parts.join(' y ');
 };
 
-module.exports = { EPSILON, toTotalHours, splitHours, describe };
+const EMPTY_BALANCE = ['', '', '', '', ''];
+
+const balanceColumns = (entitlement, dailyHours) => {
+  if (!entitlement) return EMPTY_BALANCE;
+  const { total_days: total, used_days: usedDays, used_hours: usedHours } = entitlement;
+  const available = splitHours(Math.max(0, total * dailyHours - toTotalHours(usedDays, usedHours, dailyHours)), dailyHours);
+  return [total, usedDays, available.days, Number(usedHours), available.hours];
+};
+
+module.exports = { EPSILON, toTotalHours, splitHours, describe, balanceColumns };

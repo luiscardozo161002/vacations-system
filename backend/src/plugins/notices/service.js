@@ -8,6 +8,7 @@ const { AppError } = require('../../lib/app-error');
 const { EDITABLE_FIELDS, CREATE_FIELDS } = require('./fields');
 const DataScope = require('../../lib/data-scope');
 const employeeDetails = require('../../lib/employee-details');
+const { balanceColumns } = require('../../lib/balance');
 const entitlements = require('../vacation-entitlements/service');
 
 const csv = require('../../lib/csv');
@@ -22,6 +23,11 @@ const EXPORT_HEADERS = [
   'FECHA FIN DE AUSENCIA',
   'HORA INICIO DE AUSENCIA',
   'HORA FIN DE AUSENCIA',
+  'DÍAS OTORGADOS',
+  'DÍAS USADOS',
+  'DÍAS DISPONIBLES',
+  'HORAS USADAS',
+  'HORAS DISPONIBLES',
   'OBSERVACIONES',
 ];
 
@@ -104,8 +110,21 @@ class NoticeService extends CrudService {
     return { ...page, data: await this.describeAll(page.data) };
   }
 
+  async findCurrentBalances(employeeIds) {
+    const rows = await db('vacation_entitlements')
+      .whereIn('employee_id', [...new Set(employeeIds)])
+      .where('status', 'active')
+      .where('period_start', '<=', db.raw('CURRENT_DATE'))
+      .where('period_end', '>=', db.raw('CURRENT_DATE'))
+      .select('employee_id', 'total_days', 'used_days', 'used_hours');
+    return new Map(rows.map((row) => [row.employee_id, row]));
+  }
+
   async exportCsv(filters, scope) {
     const notices = await this.describeAll(await this.repository.exportRows(filters, scope));
+    const employeeIds = notices.map((notice) => notice.employee_id);
+    const [details, balances] = await Promise.all([employeeDetails.find(employeeIds), this.findCurrentBalances(employeeIds)]);
+
     return csv.write([
       EXPORT_HEADERS,
       ...notices.map((notice) => [
@@ -117,11 +136,11 @@ class NoticeService extends CrudService {
         toMexicanDate(notice.absence_end_date),
         notice.absence_start_time?.slice(0, 5) ?? '',
         notice.absence_end_time?.slice(0, 5) ?? '',
+        ...balanceColumns(balances.get(notice.employee_id), details.get(notice.employee_id).daily_hours),
         notice.remarks ?? '',
       ]),
     ]);
   }
-
   findInScope(id, scope) {
     return super.findById(id, scope);
   }
@@ -179,8 +198,10 @@ class NoticeService extends CrudService {
       return this.describe(await this.repository.update(id, changes, scope));
     }
 
+    if (current.status === 'approved') return this.reschedule(current, changes);
+
     if (current.status !== 'pending') {
-      throw new AppError('NOTICE_LOCKED', 'Solo se pueden cambiar fechas y motivo de un aviso pendiente');
+      throw new AppError('NOTICE_LOCKED', 'Solo se pueden cambiar fechas y motivo de un aviso pendiente o aprobado');
     }
 
     const evaluation = await this.balance.evaluate(db, { ...current, ...changes });
@@ -188,6 +209,25 @@ class NoticeService extends CrudService {
     this.balance.assertValid({ error: await this.balance.overlapProblem(db, { ...current, ...changes }, id) });
     await this.balance.assertHoursFree(db, { ...current, ...changes }, id);
     return this.describe(await this.repository.update(id, { ...changes, ...takenFrom(evaluation) }, scope));
+  }
+
+  async reschedule(current, changes) {
+    const next = { ...current, ...changes };
+
+    const notice = await db.transaction(async (trx) => {
+      await this.balance.refund(trx, current);
+      const evaluation = await this.balance.evaluate(trx, next, { lock: true });
+      this.balance.assertValid(evaluation);
+      this.balance.assertValid({ error: await this.balance.overlapProblem(trx, next, current.notice_id) });
+      await this.balance.assertHoursFree(trx, next, current.notice_id);
+
+      return this.repository.patchById(
+        current.notice_id,
+        { ...changes, ...takenFrom(evaluation), entitlement_id: await this.balance.discount(trx, evaluation) },
+        trx
+      );
+    });
+    return this.describe(notice);
   }
 
   rejectionMessage(rule, notice) {

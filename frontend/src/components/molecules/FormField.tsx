@@ -34,6 +34,7 @@ type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onC
   onChange: (value: string) => void;
   hint?: ReactNode;
   error?: string;
+  keepCase?: boolean;
 };
 
 export function TextField({ label, hint, error, onChange, ...input }: TextFieldProps) {
