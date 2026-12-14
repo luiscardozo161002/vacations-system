@@ -3,13 +3,17 @@ import { fireEvent, screen } from '@testing-library/react';
 import { renderApp } from '../test/render';
 import { usePageFilters } from './use-page-filters';
 
-const FILTERS = { estado: '' };
+const FILTERS = { q: '', estado: '' };
 
 function Filters() {
-  const { filters, page, setFilter, setPage } = usePageFilters(FILTERS);
+  const { filters, page, setFilter, setPage, clear, active } = usePageFilters(FILTERS);
   return (
     <>
       <span data-testid="values">{`${filters.estado}|${page}`}</span>
+      <span data-testid="active">{String(active)}</span>
+      <button type="button" onClick={clear}>
+        limpiar
+      </button>
       <button type="button" onClick={() => setFilter({ estado: 'active' })}>
         activos
       </button>
@@ -42,5 +46,21 @@ describe('usePageFilters', () => {
 
     expect(screen.getByTestId('location').textContent).toBe('/empleados?estado=active');
     expect(screen.getByTestId('values').textContent).toBe('active|1');
+  });
+
+  it('buscar no activa el botón de limpiar filtros', () => {
+    renderApp(<Filters />, '/empleados?q=jesus');
+
+    expect(screen.getByTestId('active').textContent).toBe('false');
+  });
+
+  it('limpiar quita los filtros pero conserva la búsqueda y vuelve a la primera página', () => {
+    renderApp(<Filters />, '/empleados?q=jesus&estado=active&pagina=3');
+
+    expect(screen.getByTestId('active').textContent).toBe('true');
+    fireEvent.click(screen.getByText('limpiar'));
+
+    expect(screen.getByTestId('location').textContent).toBe('/empleados?q=jesus');
+    expect(screen.getByTestId('active').textContent).toBe('false');
   });
 });
