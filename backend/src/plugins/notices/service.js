@@ -149,9 +149,20 @@ class NoticeService extends CrudService {
     return this.describe(await this.findInScope(id, scope));
   }
 
+  async evaluateWithoutNotice(data, noticeId) {
+    const trx = await db.transaction();
+    try {
+      const own = noticeId && (await trx('notices').where({ notice_id: noticeId, employee_id: data.employee_id, status: 'approved' }).first());
+      if (own) await this.balance.refund(trx, own);
+      return await this.balance.evaluate(trx, data);
+    } finally {
+      await trx.rollback();
+    }
+  }
+
   async preview({ ignore_notice_id: ignoreNoticeId, ...data }, credentials) {
     await this.ensureEmployeeInScope(credentials, data.employee_id);
-    const evaluation = await this.balance.evaluate(db, data);
+    const evaluation = await this.evaluateWithoutNotice(data, ignoreNoticeId);
     const error = evaluation.error ?? (await this.balance.overlapProblem(db, data, ignoreNoticeId));
     return { ...this.balance.toResponse({ ...evaluation, error }), ...(await this.balance.shiftInfo(db, data, ignoreNoticeId)) };
   }

@@ -463,6 +463,21 @@ describe('Edición', () => {
     assert.deepEqual(await usedBalance(), { used_days: 6, used_hours: 0 });
   });
 
+  it('la vista previa de editar una aprobada no cuenta sus propios días contra el saldo', async () => {
+    const request = (await call('EMPLOYEE', 'POST', '/notices', vacation(MONDAY))).result;
+    await call('USER', 'POST', `/notices/${request.notice_id}/approve`);
+    const edited = vacation(MONDAY, FRIDAY);
+
+    const plain = await call('USER', 'POST', '/notices/preview', edited);
+    const ignoring = await call('USER', 'POST', '/notices/preview', { ...edited, ignore_notice_id: request.notice_id });
+
+    assert.deepEqual(plain.result.balance.available, { days: 6, hours: 0 });
+    assert.deepEqual(ignoring.result.balance.used, { days: 5, hours: 0 });
+    assert.deepEqual(ignoring.result.balance.available, { days: 7, hours: 0 });
+    assert.deepEqual(ignoring.result.balance.remaining, { days: 2, hours: 0 });
+    assert.deepEqual(await usedBalance(), { used_days: 6, used_hours: 0 });
+  });
+
   it('una aprobada que ya no cabe en el saldo se queda como estaba', async () => {
     const request = (await call('EMPLOYEE', 'POST', '/notices', vacation(MONDAY))).result;
     await call('USER', 'POST', `/notices/${request.notice_id}/approve`);
