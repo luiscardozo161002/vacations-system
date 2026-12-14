@@ -38,6 +38,17 @@ describe('BreakdownBox', () => {
     expect(screen.getByRole('alert').textContent).toContain('Vas a tomar: 2 días');
   });
 
+  it('solo dice los días que se van a tomar, sin repetir los de descanso del rango', () => {
+    render(
+      <BreakdownBox
+        preview={preview({ breakdown: { days: 7, hours: 0, rest_days: 2, holidays: 1, daily_hours: 8 } })}
+        placeholder=""
+      />,
+    );
+
+    expect(screen.getByRole('status').textContent).toBe('Vas a tomar: 7 días.');
+  });
+
   it('muestra el aviso de horas incompletas que llega sin desglose', () => {
     render(
       <BreakdownBox
