@@ -8,7 +8,7 @@ const { AppError } = require('../../lib/app-error');
 const { EDITABLE_FIELDS, CREATE_FIELDS } = require('./fields');
 const DataScope = require('../../lib/data-scope');
 const employeeDetails = require('../../lib/employee-details');
-const { balanceColumns } = require('../../lib/balance');
+const { balanceColumns, toTotalHours, splitHours } = require('../../lib/balance');
 const entitlements = require('../vacation-entitlements/service');
 
 const csv = require('../../lib/csv');
@@ -110,20 +110,34 @@ class NoticeService extends CrudService {
     return { ...page, data: await this.describeAll(page.data) };
   }
 
-  async findCurrentBalances(employeeIds) {
-    const rows = await db('vacation_entitlements')
-      .whereIn('employee_id', [...new Set(employeeIds)])
-      .where('status', 'active')
-      .where('period_start', '<=', db.raw('CURRENT_DATE'))
-      .where('period_end', '>=', db.raw('CURRENT_DATE'))
-      .select('employee_id', 'total_days', 'used_days', 'used_hours');
-    return new Map(rows.map((row) => [row.employee_id, row]));
+  async findRunningBalances(notices, details) {
+    const entitlementIds = [...new Set(notices.filter((notice) => notice.status === 'approved' && notice.entitlement_id).map((notice) => notice.entitlement_id))];
+    const [entitlementRows, linked] = await Promise.all([
+      db('vacation_entitlements').whereIn('entitlement_id', entitlementIds).select('entitlement_id', 'employee_id', 'total_days', 'used_days', 'used_hours'),
+      db('notices')
+        .whereIn('entitlement_id', entitlementIds)
+        .where('status', 'approved')
+        .orderBy([{ column: 'absence_start_date' }, { column: 'notice_id' }])
+        .select('notice_id', 'entitlement_id', 'days_taken', 'hours_taken'),
+    ]);
+
+    const balances = new Map();
+    for (const entitlement of entitlementRows) {
+      const { daily_hours: dailyHours } = details.get(entitlement.employee_id);
+      let used = toTotalHours(entitlement.used_days, entitlement.used_hours, dailyHours);
+      for (const notice of linked.filter((row) => row.entitlement_id === entitlement.entitlement_id).reverse()) {
+        const { days, hours } = splitHours(Math.max(0, used), dailyHours);
+        balances.set(notice.notice_id, { ...entitlement, used_days: days, used_hours: hours });
+        used -= toTotalHours(notice.days_taken, notice.hours_taken, dailyHours);
+      }
+    }
+    return balances;
   }
 
   async exportCsv(filters, scope) {
     const notices = await this.describeAll(await this.repository.exportRows(filters, scope));
-    const employeeIds = notices.map((notice) => notice.employee_id);
-    const [details, balances] = await Promise.all([employeeDetails.find(employeeIds), this.findCurrentBalances(employeeIds)]);
+    const details = await employeeDetails.find(notices.map((notice) => notice.employee_id));
+    const balances = await this.findRunningBalances(notices, details);
 
     return csv.write([
       EXPORT_HEADERS,
@@ -136,7 +150,7 @@ class NoticeService extends CrudService {
         toMexicanDate(notice.absence_end_date),
         notice.absence_start_time?.slice(0, 5) ?? '',
         notice.absence_end_time?.slice(0, 5) ?? '',
-        ...balanceColumns(balances.get(notice.employee_id), details.get(notice.employee_id).daily_hours),
+        ...balanceColumns(balances.get(notice.notice_id), details.get(notice.employee_id).daily_hours),
         notice.remarks ?? '',
       ]),
     ]);
