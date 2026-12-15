@@ -69,33 +69,79 @@ describe('GET /notices/export', () => {
     assert.ok(rows.slice(1).every((row) => /"\d{2}\/\d{2}\/\d{4}","\d{2}\/\d{2}\/\d{4}","(\d{2}:\d{2})?","(\d{2}:\d{2})?",("[\d.]*",){5}"[^"]*"$/.test(row)));
   });
 
-  it('trae el saldo vigente del trabajador en cada aviso', async () => {
-    await db('vacation_entitlements')
+  it('trae en cada aviso de vacaciones el saldo con el que quedó y deja en blanco los demás', async () => {
+    const { reason_id: vacation } = await db('reasons').where('affects_vacation_balance', true).first('reason_id');
+    const { reason_id: other } = await db('reasons').where('affects_vacation_balance', false).first('reason_id');
+    const { entitlement_id: entitlementId } = await db('vacation_entitlements')
       .where({ employee_id: 1, status: 'active' })
-      .update({
-        period_start: db.raw("CURRENT_DATE - INTERVAL '30 days'"),
-        period_end: db.raw("CURRENT_DATE + INTERVAL '300 days'"),
-        total_days: 12,
-        used_days: 5,
-        used_hours: 2,
-      });
-    const { daily_hours: dailyHours } = (await employeeDetails.find([1])).get(1);
-    const available = splitHours(12 * dailyHours - (5 * dailyHours + 2), dailyHours);
-    const rows = lines(await download('SUPERUSER', '?employee_id=1')).slice(1);
+      .first('entitlement_id');
+    await db('vacation_entitlements').where('entitlement_id', entitlementId).update({ total_days: 12, used_days: 5, used_hours: 0 });
 
-    assert.ok(rows.length > 0);
-    for (const row of rows) {
-      assert.deepEqual(row.replace(/^"|"$/g, '').split('","').slice(8, 13), ['12', '5', String(available.days), '2', String(available.hours)]);
-    }
+    const notice = (reasonId, start, status, days, linked) => ({
+      employee_id: 1,
+      reason_id: reasonId,
+      kind: 'notice',
+      status,
+      absence_start_date: start,
+      absence_end_date: start,
+      days_taken: days,
+      hours_taken: 0,
+      entitlement_id: linked ? entitlementId : null,
+    });
+    const ids = (
+      await db('notices')
+        .insert([
+          notice(vacation, '2031-03-03', 'approved', 2, true),
+          notice(vacation, '2031-03-10', 'approved', 3, true),
+          notice(other, '2031-03-11', 'approved', 1, false),
+          notice(vacation, '2031-03-12', 'pending', 1, false),
+        ])
+        .returning('notice_id')
+    ).map((row) => row.notice_id ?? row);
+
+    const byId = new Map(
+      lines(await download('SUPERUSER', '?employee_id=1'))
+        .slice(1)
+        .map((row) => row.replace(/^"|"$/g, '').split('","'))
+        .map((cells) => [Number(cells[2]), cells.slice(8, 13)])
+    );
+    await db('notices').whereIn('notice_id', ids).delete();
+
+    assert.deepEqual(byId.get(ids[0]), ['12', '2', '10', '0', '0']);
+    assert.deepEqual(byId.get(ids[1]), ['12', '5', '7', '0', '0']);
+    assert.deepEqual(byId.get(ids[2]), ['', '', '', '', '']);
+    assert.deepEqual(byId.get(ids[3]), ['', '', '', '', '']);
   });
 
-  it('deja en blanco el saldo de quien no tiene un periodo vigente', async () => {
-    await db('vacation_entitlements').where({ employee_id: 1 }).update({ status: 'inactive' });
-    const rows = lines(await download('SUPERUSER', '?employee_id=1')).slice(1);
+  it('el saldo de un aviso cuenta las horas ya usadas y lo que queda en horas', async () => {
+    const { reason_id: vacation } = await db('reasons').where('affects_vacation_balance', true).first('reason_id');
+    const { entitlement_id: entitlementId } = await db('vacation_entitlements')
+      .where({ employee_id: 1, status: 'active' })
+      .first('entitlement_id');
+    const { daily_hours: dailyHours } = (await employeeDetails.find([1])).get(1);
+    await db('vacation_entitlements').where('entitlement_id', entitlementId).update({ total_days: 12, used_days: 5, used_hours: 2 });
+    const [{ notice_id: id }] = await db('notices')
+      .insert({
+        employee_id: 1,
+        reason_id: vacation,
+        kind: 'notice',
+        status: 'approved',
+        absence_start_date: '2031-04-01',
+        absence_end_date: '2031-04-01',
+        days_taken: 0,
+        hours_taken: 2,
+        entitlement_id: entitlementId,
+      })
+      .returning('notice_id');
+    const available = splitHours(12 * dailyHours - (5 * dailyHours + 2), dailyHours);
 
-    assert.ok(rows.length > 0);
-    for (const row of rows) assert.deepEqual(row.replace(/^"|"$/g, '').split('","').slice(8, 13), ['', '', '', '', '']);
-    await db('vacation_entitlements').where({ employee_id: 1 }).update({ status: 'active' });
+    const cells = lines(await download('SUPERUSER', '?employee_id=1'))
+      .slice(1)
+      .map((row) => row.replace(/^"|"$/g, '').split('","'))
+      .find((row) => Number(row[2]) === id);
+    await db('notices').where('notice_id', id).delete();
+
+    assert.deepEqual(cells.slice(8, 13), ['12', '5', String(available.days), '2', String(available.hours)]);
   });
 
   it('el usuario de RH solo recibe los avisos de sus sedes', async () => {
