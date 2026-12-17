@@ -4,6 +4,7 @@ const config = require('../../config');
 const { defaultPhone, managerName } = config.pdf;
 const PAGE = { width: 612, left: 40, right: 572 };
 const COPY_HEIGHT = 362;
+const HEADER_LINE_GAP = 2;
 const MONTHS = [
   'enero',
   'febrero',
@@ -78,12 +79,12 @@ class NoticePdf {
       .fontSize(11)
       .text(company.company_name, headerX, top + 6, { width: headerWidth, align: 'center' });
     doc.font('Helvetica').fontSize(8);
-    doc.text(company.location ?? '', headerX, top + 22, { width: headerWidth, align: 'center' });
-    doc.text(`R.F.C. ${company.rfc ?? ''}`, headerX, top + 34, { width: headerWidth, align: 'center' });
-    doc.text(company.phone_number ? `TEL. ${company.phone_number}` : defaultPhone, headerX, top + 45, {
-      width: headerWidth,
-      align: 'center',
-    });
+    const lines = [
+      company.location ?? '',
+      `R.F.C. ${company.rfc ?? ''}`,
+      company.phone_number ? `TEL. ${company.phone_number}` : defaultPhone,
+    ];
+    lines.forEach((line) => doc.text(line, headerX, doc.y + HEADER_LINE_GAP, { width: headerWidth, align: 'center' }));
   }
 
   drawSignatures(doc, top) {

@@ -19,9 +19,23 @@ const COMPANIES = [
 ];
 
 const BRANCHES = [
-  { branch_id: 1, company_id: 1, code: 'JOR_CAMP', branch_name: 'Campeche', sort_order: 2 },
+  {
+    branch_id: 1,
+    company_id: 1,
+    code: 'JOR_CAMP',
+    branch_name: 'Campeche',
+    sort_order: 2,
+    location: 'PUERTO DE SEYBAPLAYA, CAMPECHE',
+  },
   { branch_id: 2, company_id: 1, code: 'JOR_PUEB', branch_name: 'Puebla', sort_order: 3 },
-  { branch_id: 3, company_id: 1, code: 'JOR_HGO', branch_name: 'Hidalgo', sort_order: 1 },
+  {
+    branch_id: 3,
+    company_id: 1,
+    code: 'JOR_HGO',
+    branch_name: 'Hidalgo',
+    sort_order: 1,
+    location: 'AV. Tulancingo 103 edif. B int 3 Col San Miguel Vindhó.\nTula de Allende, Hidalgo. Código Postal: 42842',
+  },
 ];
 
 const SHIFTS = [

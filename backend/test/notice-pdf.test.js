@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const createServer = require('../src/server');
 const db = require('../src/db');
 const { NoticePdf } = require('../src/plugins/notices/pdf');
+const noticeService = require('../src/plugins/notices/service');
 
 const { longDate, absenceLines } = NoticePdf;
 
@@ -63,6 +64,25 @@ describe('Formato del PDF', () => {
     assert.deepEqual(absenceLines({ ...days, include_saturday: true }).slice(1), ['Incluye sábado']);
     assert.deepEqual(absenceLines({ ...days, include_sunday: true }).slice(1), ['Incluye domingo']);
     assert.equal(absenceLines({ ...days, include_saturday: false, include_sunday: false }).length, 1);
+  });
+});
+
+describe('Dirección del encabezado', () => {
+  const locationOf = async (employeeId) => (await noticeService.findCompany(employeeId)).location;
+
+  it('Hidalgo imprime su propia dirección en dos renglones', async () => {
+    assert.equal(
+      await locationOf(6),
+      'AV. Tulancingo 103 edif. B int 3 Col San Miguel Vindhó.\nTula de Allende, Hidalgo. Código Postal: 42842'
+    );
+  });
+
+  it('Campeche imprime su propia dirección', async () => {
+    assert.equal(await locationOf(1), 'PUERTO DE SEYBAPLAYA, CAMPECHE');
+  });
+
+  it('una sucursal sin dirección usa la de la empresa', async () => {
+    assert.equal(await locationOf(7), '4 Norte 8 B5, Col. Centro, Tecamachalco, Puebla, CP. 75480');
   });
 });
 
