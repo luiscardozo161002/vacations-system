@@ -312,7 +312,7 @@ class NoticeService extends CrudService {
       .join('branches as b', 'b.branch_id', 'd.branch_id')
       .join('company as c', 'c.company_id', 'b.company_id')
       .where('e.employee_id', employeeId)
-      .first('c.company_name', 'c.rfc', 'c.logo_data', 'c.location', 'c.phone_number');
+      .first('c.company_name', 'c.rfc', 'c.logo_data', 'c.phone_number', db.raw('COALESCE(b.location, c.location) AS location'));
   }
 
   async pdf(id, scope) {
