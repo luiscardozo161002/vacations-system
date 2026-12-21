@@ -11,10 +11,15 @@ import { IconButton } from '../components/atoms/IconButton';
 import { Card, CardHeader, CardTitle } from '../components/molecules/Card';
 import { FieldError } from '../components/atoms/FieldText';
 import { cn } from '../utils/cn';
+import { useAuth } from '../contexts/auth-context';
+import { Toolbar } from '../components/molecules/Toolbar';
+import { ClearFilters } from '../components/molecules/ClearFilters';
+import { OrgFilters } from '../features/organization/components/OrgFilters';
+import { ORG_FILTERS, orgParams } from '../features/organization/org-filters';
 import { DayPill } from '../features/calendar/components/DayPill';
 import { MONTH_NAMES, WEEKDAYS, monthCells, monthOf, reasonHue, toIso } from '../utils/calendar';
 
-const FILTERS = { mes: '' };
+const FILTERS = { mes: '', ...ORG_FILTERS };
 
 const SATURDAY = 5;
 const SUNDAY = 6;
@@ -43,7 +48,10 @@ const reasonsOf = (calendar: Calendar | undefined) => {
 };
 
 export function CalendarPage() {
+  const { can } = useAuth();
   const [filters, setFilters] = useUrlFilters(FILTERS);
+  const org = orgParams(filters);
+  const orgActive = Object.values(org).some(Boolean);
   const [year, monthNumber] = (filters.mes || currentMonth()).split('-').map(Number);
   const view = useMemo(() => ({ year, month: monthNumber - 1 }), [year, monthNumber]);
 
@@ -52,7 +60,9 @@ export function CalendarPage() {
 
   const from = toIso(new Date(view.year, view.month, 1));
   const to = toIso(new Date(view.year, view.month + 1, 0));
-  const { data: calendar, error } = useApiQuery(['calendar', from, to], (signal) => sdk.calendar.get({ from, to }, { signal }));
+  const { data: calendar, error } = useApiQuery(['calendar', from, to, filters.empresa, filters.sede, filters.departamento], (signal) =>
+    sdk.calendar.get({ from, to, ...org }, { signal }),
+  );
 
   const { absences, holidays } = useMemo(() => groupByDate(calendar), [calendar]);
   const reasons = useMemo(() => reasonsOf(calendar), [calendar]);
@@ -67,6 +77,12 @@ export function CalendarPage() {
   return (
     <>
       <PageHeader title="Calendario de vacaciones" subtitle="Vista mensual de ausencias aprobadas y pendientes." />
+      {can('departments:view') && (
+        <Toolbar>
+          <OrgFilters idPrefix="cal" filters={filters} setFilter={setFilters} />
+          <ClearFilters active={orgActive} onClear={() => setFilters(ORG_FILTERS)} />
+        </Toolbar>
+      )}
       {error && <FieldError>{error}</FieldError>}
       <Card>
         <CardHeader>

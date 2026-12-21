@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Calendar } from '@vacations/sdk';
@@ -7,9 +7,20 @@ import { queryClient } from '../services/query-client';
 import { reasonHue } from '../utils/calendar';
 import { CalendarPage } from './CalendarPage';
 
-const { get } = vi.hoisted(() => ({ get: vi.fn() }));
+const { get, companies, branches, departments, can } = vi.hoisted(() => ({
+  get: vi.fn(),
+  companies: vi.fn(),
+  branches: vi.fn(),
+  departments: vi.fn(),
+  can: vi.fn(),
+}));
 
-vi.mock('../services/sdk', () => ({ sdk: { calendar: { get } } }));
+vi.mock('../services/sdk', () => ({
+  sdk: { calendar: { get }, companies: { list: companies }, branches: { list: branches }, departments: { list: departments } },
+}));
+vi.mock('../contexts/auth-context', () => ({ useAuth: () => ({ can }) }));
+
+const page = (data: unknown[]) => ({ data, pagination: { page: 1, pageSize: 100, total: data.length, totalPages: 1 } });
 
 const absence = (notice_id: number, employee_id: number, employee_name: string, status: 'approved' | 'pending', reason_id = 5, reason_description = 'Vacaciones') => ({
   notice_id,
@@ -48,6 +59,32 @@ describe('CalendarPage', () => {
     queryClient.clear();
     get.mockReset();
     get.mockResolvedValue(calendar);
+    can.mockReturnValue(true);
+    companies.mockResolvedValue(page([{ company_id: 2, company_name: 'Transportes', color: '#16a34a' }]));
+    branches.mockResolvedValue(page([{ branch_id: 5, company_id: 2, code: 'THH_PUE', branch_name: 'Puebla', color: null, company_color: '#16a34a' }]));
+    departments.mockResolvedValue(page([]));
+  });
+
+  it('filtra el calendario por la sede elegida', async () => {
+    renderPage();
+    await screen.findByText('Juan');
+    expect(get).toHaveBeenLastCalledWith(expect.objectContaining({ company_id: undefined, branch_id: undefined }), expect.anything());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Empresa, sede y departamento' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Expandir Transportes' }));
+    fireEvent.click(screen.getByText('THH PUE · Puebla'));
+
+    await waitFor(() =>
+      expect(get).toHaveBeenLastCalledWith(expect.objectContaining({ company_id: 2, branch_id: 5 }), expect.anything()),
+    );
+  });
+
+  it('no ofrece el filtro de organización a quien no administra departamentos', async () => {
+    can.mockReturnValue(false);
+    renderPage();
+    await screen.findByText('Juan');
+
+    expect(screen.queryByRole('button', { name: 'Empresa, sede y departamento' })).toBeNull();
   });
 
   it('pinta a cada persona con el color de su motivo de ausencia', async () => {

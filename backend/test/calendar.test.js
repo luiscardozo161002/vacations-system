@@ -31,8 +31,8 @@ after(async () => {
   await db.destroy();
 });
 
-const calendar = (role, from, to) =>
-  server.inject({ url: `/api/v1/calendar?from=${from}&to=${to}`, headers: { authorization: `Bearer ${tokens[role]}` } });
+const calendar = (role, from, to, filter = '') =>
+  server.inject({ url: `/api/v1/calendar?from=${from}&to=${to}${filter}`, headers: { authorization: `Bearer ${tokens[role]}` } });
 
 const iso = (offset) => {
   const date = new Date();
@@ -136,6 +136,23 @@ describe('GET /calendar', () => {
     const hr = await calendar('USER', iso(-45), iso(10));
 
     assert.ok(hr.result.absences.every((absence) => JOR_CAMP_EMPLOYEES.includes(absence.employee_id)));
+  });
+
+  it('filtra las ausencias por empresa, sede o departamento', async () => {
+    const all = await calendar('SUPERUSER', iso(-45), iso(10));
+    const department = await calendar('SUPERUSER', iso(-45), iso(10), `&department_id=${EXPLOTACION}`);
+    const otherCompany = await calendar('SUPERUSER', iso(-45), iso(10), '&company_id=2');
+
+    assert.ok(department.result.absences.length > 0);
+    assert.ok(department.result.absences.length < all.result.absences.length);
+    assert.ok(department.result.absences.every((absence) => EXPLOTACION_EMPLOYEES.includes(absence.employee_id)));
+    assert.deepEqual(otherCompany.result.absences, []);
+  });
+
+  it('el filtro no amplía lo que RH puede ver', async () => {
+    const res = await calendar('USER', iso(-45), iso(10), '&company_id=2');
+
+    assert.deepEqual(res.result.absences, []);
   });
 
   it('el Empleado ve lo suyo y lo de su departamento solo si el departamento lo comparte', async () => {

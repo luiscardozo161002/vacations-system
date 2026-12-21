@@ -2,6 +2,7 @@ const db = require('../../db');
 const config = require('../../config');
 const { AppError } = require('../../lib/app-error');
 const { holidaysBetween } = require('../../lib/holidays');
+const { whereEmployee } = require('../../lib/employee-filter');
 const { DEFAULT_SCHEDULE, withWeekend, workingDates } = require('../../lib/request-breakdown');
 
 const { maxRangeDays } = config.calendar;
@@ -28,7 +29,7 @@ class CalendarService {
     );
   }
 
-  findAbsences(from, to, scope) {
+  findAbsences({ from, to, ...orgFilter }, scope) {
     const query = db('notices as n')
       .join('employees as e', 'e.employee_id', 'n.employee_id')
       .join('departments as d', 'd.department_id', 'e.department_id')
@@ -54,17 +55,18 @@ class CalendarService {
         'n.include_saturday',
         'n.include_sunday'
       );
+    whereEmployee(query, 'n.employee_id', orgFilter);
     return this.visibleTo(query, scope);
   }
 
-  async getCalendar({ from, to }, scope) {
+  async getCalendar({ from, to, ...orgFilter }, scope) {
     if (to < from) throw new AppError('INVALID_RANGE', 'La fecha final debe ser igual o posterior a la inicial');
     if (this.rangeDays(from, to) > maxRangeDays) {
       throw new AppError('RANGE_TOO_LONG', `El rango admite máximo ${maxRangeDays} días`);
     }
 
     const holidays = holidaysBetween(from, to);
-    const absences = await this.findAbsences(from, to, scope);
+    const absences = await this.findAbsences({ from, to, ...orgFilter }, scope);
     const schedules = await db('shift_schedules')
       .whereIn('shift_id', [...new Set(absences.map((absence) => absence.shift_id).filter(Boolean))])
       .select('shift_id', 'day_of_week', 'is_working_day', 'check_in_time', 'check_out_time');
