@@ -11,3 +11,5 @@ build/
 
 /backend/src/db/seed-data/jo-employees.json
 /backend/src/db/seed-data/jo-notices.json
+/backend/src/db/seed-data/thh-employees.json
+/backend/src/db/seed-data/thh-notices.json

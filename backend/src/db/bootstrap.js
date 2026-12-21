@@ -34,7 +34,9 @@ const loadBaseData = async (knex, { employeesFile }) => {
     if (key) await resetSequence(knex, table, key);
   }
 
-  const employees = loadEmployees(employeesFile).map(toEmployee);
+  const departments = await knex('departments').select('code', 'department_id');
+  const departmentIds = Object.fromEntries(departments.map(({ code, department_id }) => [code, department_id]));
+  const employees = loadEmployees(employeesFile).map((employee) => toEmployee(employee, departmentIds));
   inserted.employees = await insertMissing(knex, 'employees', employees);
   inserted.employee_shifts = await assignShifts(knex, employees);
   inserted.vacation_entitlements = (await knex.raw(INSERT_CURRENT_PERIOD_ENTITLEMENTS)).rowCount;

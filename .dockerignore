@@ -9,3 +9,4 @@ node_modules
 **/.env
 *.log
 backend/src/db/seed-data/jo-employees.json
+backend/src/db/seed-data/thh-employees.json
