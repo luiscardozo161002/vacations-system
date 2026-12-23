@@ -187,6 +187,19 @@ El usuario de PostgreSQL necesita permiso para crear la base y acceso a `postgre
 
 Para bloquear merges con CI en rojo, activa la protección de ramas en `develop` y `main` con el check `build-and-test`.
 
+## Flujo de cambios
+
+1. Cada cambio sale de `develop` en su propia rama, con un prefijo que coincide con el tipo de commit: `feat/`, `fix/`, `docs/`, `chore/` (por ejemplo `feat/calendar-org-filter`).
+2. La rama se publica y se abre un pull request hacia `develop`. El cuerpo sigue la [plantilla](.github/pull_request_template.md): qué cambia, por qué, cómo se probó, si toca la base de datos o los datos, y cómo se revierte.
+3. El pull request se fusiona cuando el CI está en verde. Al fusionarse, Railway despliega `develop` en staging, donde se prueba antes de producción.
+4. Para producción se abre un pull request de `develop` hacia `main` con el mismo CI. Al fusionarse, Railway despliega producción. Los datos y las migraciones se cargan siguiendo el apartado "Despliegue en Railway".
+
+Protección de ramas en GitHub (Settings → Branches → Add branch ruleset), para `main` y `develop`:
+
+- Exigir pull request antes de fusionar.
+- Exigir los checks `build-and-test` y `docker-build`, con la rama actualizada.
+- Bloquear los push forzados y el borrado de la rama.
+
 ## API
 
 | Herramienta | Uso |
