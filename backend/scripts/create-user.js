@@ -3,6 +3,7 @@ const { parseArguments, runCommand } = require('./cli');
 
 runCommand(async (db) => {
   const { email, username, role, branches } = parseArguments(process.argv.slice(2));
+  
   const { user, temporaryPassword } = await db.transaction((trx) =>
     createAdminAccount(trx, { email, username, role, branches: branches ? branches.split(',') : [] })
   );

@@ -8,6 +8,7 @@ const { DEFAULT_SCHEDULE, withWeekend, workingDates } = require('../../lib/reque
 const { maxRangeDays } = config.calendar;
 
 class CalendarService {
+  
   rangeDays(from, to) {
     return (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / config.time.dayMs + 1;
   }
