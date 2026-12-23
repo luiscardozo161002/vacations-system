@@ -182,6 +182,7 @@ export function NoticesPage() {
           title="Editar aviso"
           submitLabel="Guardar cambios"
           reasons={reasons}
+          employees={employees}
           notice={editing}
           onClose={() => setEditing(null)}
           onSaved={() => {

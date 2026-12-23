@@ -155,6 +155,42 @@ describe('Edición de un aviso', () => {
   });
 });
 
+describe('Cancelar un aviso aprobado', () => {
+  const started: Notice = { ...pendingRequest, status: 'approved', absence_start_date: '2026-01-05', absence_end_date: '2026-01-05' };
+  const superuser = { ...hrUser, role: { ...hrUser.role, role_code: 'SUPERUSER' } };
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    preview.mockReturnValue(new Promise(() => {}));
+    pdf.mockReturnValue(new Promise(() => {}));
+  });
+
+  const renderAs = (user: typeof hrUser, notice: Notice) =>
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AbsenceDetail notice={notice} user={user} can={can} onClose={vi.fn()} onChanged={vi.fn()} onEdit={vi.fn()} />
+      </QueryClientProvider>,
+    );
+
+  it('RH no puede cancelar un aviso cuya ausencia ya empezó', () => {
+    renderAs(hrUser, started);
+
+    expect(screen.queryByRole('button', { name: 'Cancelar' })).toBeNull();
+  });
+
+  it('el Superusuario sí puede cancelarlo', () => {
+    renderAs(superuser, started);
+
+    expect(screen.getByRole('button', { name: 'Cancelar' })).toBeTruthy();
+  });
+
+  it('RH cancela un aviso que aún no empieza', () => {
+    renderAs(hrUser, { ...started, absence_start_date: '2099-01-05', absence_end_date: '2099-01-05' });
+
+    expect(screen.getByRole('button', { name: 'Cancelar' })).toBeTruthy();
+  });
+});
+
 describe('Vista previa del PDF', () => {
   const approved: Notice = { ...pendingRequest, status: 'approved' };
   const createObjectURL = vi.fn();

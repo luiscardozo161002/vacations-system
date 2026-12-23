@@ -5,7 +5,7 @@ const notifier = require('./notifications');
 const noticePdf = require('./pdf');
 const db = require('../../db');
 const { AppError } = require('../../lib/app-error');
-const { EDITABLE_FIELDS, CREATE_FIELDS } = require('./fields');
+const { EDITABLE_FIELDS, WRITABLE_FIELDS } = require('./fields');
 const DataScope = require('../../lib/data-scope');
 const employeeDetails = require('../../lib/employee-details');
 const { balanceColumns, toTotalHours, splitHours } = require('../../lib/balance');
@@ -34,7 +34,8 @@ const EXPORT_HEADERS = [
 const REVIEW_PERMISSION = 'approvals:review';
 const REGISTER_PERMISSION = 'notices:create';
 
-const SCHEDULE_FIELDS = [
+const BALANCE_FIELDS = [
+  'employee_id',
   'reason_id',
   'absence_start_date',
   'absence_end_date',
@@ -49,6 +50,8 @@ const ACTIONS = {
   reject: { verb: 'rechazar', from: ['pending'], to: 'rejected' },
   cancel: { verb: 'cancelar', from: ['pending', 'approved'], to: 'cancelled', onlyBeforeStart: ['approved'] },
 };
+
+const ruleFor = (action, scope) => (scope.isGlobal ? { ...ACTIONS[action], onlyBeforeStart: [] } : ACTIONS[action]);
 
 const OWNER_CANCEL = { verb: 'cancelar', from: ['pending'], to: 'cancelled' };
 
@@ -73,10 +76,14 @@ class NoticeService extends CrudService {
     this.entitlements = entitlements;
   }
 
-  async ensureEmployeeInScope(credentials, employeeId) {
-    if (!(await DataScope.from(credentials).allowsEmployee(employeeId))) {
+  async ensureEmployeeAllowed(scope, employeeId) {
+    if (!(await scope.allowsEmployee(employeeId))) {
       throw new AppError('INVALID_EMPLOYEE', 'El empleado no existe');
     }
+  }
+
+  ensureEmployeeInScope(credentials, employeeId) {
+    return this.ensureEmployeeAllowed(DataScope.from(credentials), employeeId);
   }
 
   async describeAll(notices) {
@@ -191,7 +198,7 @@ class NoticeService extends CrudService {
       this.balance.assertValid({ error: await this.balance.overlapProblem(trx, data) });
       await this.balance.assertHoursFree(trx, data);
 
-      const record = { ...this.pick(data, CREATE_FIELDS), ...takenFrom(evaluation), created_by: credentials.user_id };
+      const record = { ...this.pick(data, WRITABLE_FIELDS), ...takenFrom(evaluation), created_by: credentials.user_id };
 
       if (!registersNotice) {
         return this.repository.create({ ...record, kind: 'request', status: 'pending' }, trx);
@@ -217,16 +224,17 @@ class NoticeService extends CrudService {
 
   async update(id, data, scope) {
     const current = await this.findInScope(id, scope);
-    const changes = this.pick(data, EDITABLE_FIELDS);
+    const changes = this.pick(data, WRITABLE_FIELDS);
+    if (changes.employee_id !== undefined) await this.ensureEmployeeAllowed(scope, changes.employee_id);
 
-    if (!SCHEDULE_FIELDS.some((field) => changes[field] !== undefined)) {
+    if (!BALANCE_FIELDS.some((field) => changes[field] !== undefined)) {
       return this.describe(await this.repository.update(id, changes, scope));
     }
 
     if (current.status === 'approved') return this.reschedule(current, changes);
 
     if (current.status !== 'pending') {
-      throw new AppError('NOTICE_LOCKED', 'Solo se pueden cambiar fechas y motivo de un aviso pendiente o aprobado');
+      throw new AppError('NOTICE_LOCKED', 'Solo se pueden cambiar trabajador, fechas y motivo de un aviso pendiente o aprobado');
     }
 
     const evaluation = await this.balance.evaluate(db, { ...current, ...changes });
@@ -291,7 +299,7 @@ class NoticeService extends CrudService {
       }
     }
 
-    const rule = isReviewer ? ACTIONS[action] : OWNER_CANCEL;
+    const rule = isReviewer ? ruleFor(action, scope) : OWNER_CANCEL;
     const patch = action === 'approve' ? { approved_by: credentials.user_id, approved_at: db.fn.now() } : {};
 
     const notice = await db.transaction(async (trx) => {

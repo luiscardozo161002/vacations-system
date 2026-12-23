@@ -11,7 +11,7 @@ const EDITABLE_FIELDS = [
   'include_sunday',
   'remarks',
 ];
-const CREATE_FIELDS = ['employee_id', ...EDITABLE_FIELDS];
+const WRITABLE_FIELDS = ['employee_id', ...EDITABLE_FIELDS];
 const COLUMNS = [
   ID_COLUMN,
   'employee_id',
@@ -27,4 +27,4 @@ const COLUMNS = [
   'request_date',
 ];
 
-module.exports = { ID_COLUMN, EDITABLE_FIELDS, CREATE_FIELDS, COLUMNS };
+module.exports = { ID_COLUMN, EDITABLE_FIELDS, WRITABLE_FIELDS, COLUMNS };

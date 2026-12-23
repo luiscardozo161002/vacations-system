@@ -38,7 +38,7 @@ const preview = Joi.object({
   ignore_notice_id: id,
 }).unknown(false);
 
-const update = Joi.object(fields).min(1).unknown(false);
+const update = Joi.object({ ...fields, employee_id: id }).min(1).unknown(false);
 
 const params = Joi.object({
   noticeId: id.required(),

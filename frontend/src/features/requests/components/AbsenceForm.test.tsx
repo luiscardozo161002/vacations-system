@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import type { Notice, NoticePreview, Reason } from '@vacations/sdk';
+import type { Employee, Notice, NoticePreview, Reason } from '@vacations/sdk';
 import { nextWeekday } from '../../../utils/calendar';
 import { todayIso } from '../../../utils/format';
 import { AbsenceForm } from './AbsenceForm';
@@ -237,7 +237,7 @@ describe('Edición de un aviso', () => {
     expect((screen.getByLabelText('Observaciones') as HTMLTextAreaElement).value).toBe('CITA MEDICA');
   });
 
-  it('guarda las nuevas horas con las fechas y el motivo, sin cambiar de trabajador', async () => {
+  it('guarda las nuevas horas con las fechas y el motivo, con el mismo trabajador', async () => {
     update.mockResolvedValue({});
     const onSaved = renderEdit();
     await waitFor(() => expect(preview).toHaveBeenCalled());
@@ -260,7 +260,37 @@ describe('Edición de un aviso', () => {
         remarks: 'CITA MEDICA',
       }),
     );
-    expect(update.mock.calls[0][1]).not.toHaveProperty('employee_id');
+    expect(update.mock.calls[0][1]).toHaveProperty('employee_id', 4);
     expect(update.mock.calls[0][1]).not.toHaveProperty('ignore_notice_id');
+  });
+
+  it('con la lista de trabajadores, el trabajador se puede cambiar al editar', async () => {
+    update.mockResolvedValue({});
+    const onSaved = vi.fn();
+    render(
+      <AbsenceForm
+        title="Editar aviso"
+        submitLabel="Guardar cambios"
+        reasons={[vacation]}
+        employees={[
+          { employee_id: 4, employee_number: '0004', employee_name: 'Maria Garcia Hernandez' },
+          { employee_id: 9, employee_number: '0009', employee_name: 'Luis Soto Rivera' },
+        ] as Employee[]}
+        notice={approvedNotice}
+        onClose={vi.fn()}
+        onSaved={onSaved}
+      />,
+    );
+    await waitFor(() => expect(preview).toHaveBeenCalled());
+    const worker = screen.getByRole('combobox', { name: /Buscar trabajador/ }) as HTMLInputElement;
+    expect(worker.value).toBe('0004 · Maria Garcia Hernandez');
+
+    fireEvent.focus(worker);
+    fireEvent.click(await screen.findByRole('option', { name: '0009 · Luis Soto Rivera' }));
+    await waitFor(() => expect(preview).toHaveBeenLastCalledWith(expect.objectContaining({ employee_id: 9 }), expect.anything()));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(update).toHaveBeenCalledWith(31, expect.objectContaining({ employee_id: 9 }));
   });
 });
