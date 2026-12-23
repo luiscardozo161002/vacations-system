@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { CurrentUser, Notice } from '@vacations/sdk';
+import { config } from '../../../config';
 import { sdk } from '../../../services/sdk';
 import { getErrorMessage } from '../../../utils/get-error-message';
 import { useApiQuery } from '../../../hooks/use-api-query';
@@ -62,8 +63,10 @@ export function AbsenceDetail({ notice, user, can, onClose, onChanged, onEdit }:
   const canEdit = (isPending || notice.status === 'approved') && (can('requests:update') || can('notices:update'));
   const canApprove = isPending && allows('approve');
   const canReject = isPending && allows('reject');
+  const isSuperuser = user.role.role_code === config.roles.global;
+  const canCancelApproved = notice.status === 'approved' && (isSuperuser || notice.absence_start_date > todayIso());
   const canCancel = isReviewer
-    ? allows('cancel') && (isPending || (notice.status === 'approved' && notice.absence_start_date > todayIso()))
+    ? allows('cancel') && (isPending || canCancelApproved)
     : isPending && notice.employee_id === user.employee?.employee_id;
 
   const { data: preview } = useApiQuery(

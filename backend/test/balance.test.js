@@ -490,6 +490,40 @@ describe('Edición', () => {
     assert.equal((await db('notices').where('notice_id', request.notice_id).first()).days_taken, 1);
   });
 
+  it('cambiar el trabajador de una aprobada devuelve el saldo del anterior y descuenta el del nuevo', async () => {
+    const COWORKER = 2;
+    const coworkerBalance = () => db('vacation_entitlements').where({ employee_id: COWORKER }).first('used_days', 'used_hours');
+    await db('notices').where({ employee_id: COWORKER }).whereBetween('absence_start_date', [MONDAY, NEXT_FRIDAY]).update({ status: 'cancelled' });
+    await db('vacation_entitlements')
+      .where({ employee_id: COWORKER })
+      .update({
+        period_start: db.raw("CURRENT_DATE - INTERVAL '30 days'"),
+        period_end: db.raw("CURRENT_DATE + INTERVAL '300 days'"),
+        total_days: 12,
+        used_days: 2,
+        used_hours: 0,
+      });
+    const request = (await call('EMPLOYEE', 'POST', '/notices', vacation(MONDAY))).result;
+    await call('USER', 'POST', `/notices/${request.notice_id}/approve`);
+    assert.deepEqual(await usedBalance(), { used_days: 6, used_hours: 0 });
+
+    const res = await call('USER', 'PATCH', `/notices/${request.notice_id}`, { employee_id: COWORKER });
+
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.result.employee_id, COWORKER);
+    assert.deepEqual(await usedBalance(), { used_days: 5, used_hours: 0 });
+    assert.deepEqual(await coworkerBalance(), { used_days: 3, used_hours: 0 });
+  });
+
+  it('RH no pasa un aviso a un trabajador de otra sede', async () => {
+    const request = (await call('EMPLOYEE', 'POST', '/notices', vacation(MONDAY))).result;
+    const res = await call('USER', 'PATCH', `/notices/${request.notice_id}`, { employee_id: 6 });
+
+    assert.equal(res.statusCode, 422);
+    assert.equal(res.result.error.code, 'INVALID_EMPLOYEE');
+    assert.equal((await db('notices').where('notice_id', request.notice_id).first()).employee_id, EMPLOYEE);
+  });
+
   it('una cancelada ya no cambia de fechas', async () => {
     const request = (await call('EMPLOYEE', 'POST', '/notices', vacation(MONDAY))).result;
     await call('USER', 'POST', `/notices/${request.notice_id}/cancel`);

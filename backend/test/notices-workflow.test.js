@@ -133,6 +133,14 @@ describe('Aprobar, rechazar y cancelar', () => {
     assert.equal(res.result.error.message, 'No se puede cancelar: la ausencia ya empezó');
   });
 
+  it('el Superusuario sí cancela una aprobada que ya empezó', async () => {
+    const noticeId = await insertNotice({ employee_id: OWN_EMPLOYEE, status: 'approved', absence_start_date: PAST, absence_end_date: PAST });
+    const res = await call('SUPERUSER', 'POST', `/notices/${noticeId}/cancel`);
+
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.result.status, 'cancelled');
+  });
+
   it('RH no ve ni resuelve solicitudes de otra sede', async () => {
     const noticeId = await insertNotice({ employee_id: OTHER_BRANCH_EMPLOYEE, absence_start_date: FUTURE, absence_end_date: FUTURE });
 

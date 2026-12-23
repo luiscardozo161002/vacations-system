@@ -16,6 +16,6 @@ exports.seed = async function (knex) {
   await knex('departments').insert(DEPARTMENTS);
   await resetSequence(knex, 'departments', 'department_id');
 
-  const employees = loadEmployees().map(toEmployee);
+  const employees = loadEmployees().map((employee) => toEmployee(employee));
   if (employees.length > 0) await knex('employees').insert(employees);
 };

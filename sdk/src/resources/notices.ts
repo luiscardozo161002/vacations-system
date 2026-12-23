@@ -56,7 +56,7 @@ export interface CreateNoticeInput {
   remarks?: string | null;
 }
 
-export type UpdateNoticeInput = Partial<Omit<CreateNoticeInput, 'employee_id'>>;
+export type UpdateNoticeInput = Partial<CreateNoticeInput>;
 
 export type PreviewNoticeInput = Omit<CreateNoticeInput, 'remarks'> & { ignore_notice_id?: number };
 

@@ -164,6 +164,15 @@ describe('Config', () => {
     assert.equal(configFor({ MAIL_DRIVER: 'resend', RESEND_API_KEY: 're_x' }).mail.resendApiKey, 're_x');
   });
 
+  it('treats the empty Resend key and docs flag of .env.example as not set', () => {
+    const config = configFor({ RESEND_API_KEY: '', API_DOCS_ENABLED: '' });
+
+    assert.equal(config.mail.resendApiKey, undefined);
+    assert.equal(config.app.docsEnabled, true);
+    assert.equal(configFor({ ...PRODUCTION, API_DOCS_ENABLED: '' }).app.docsEnabled, false);
+    assert.throws(() => configFor({ MAIL_DRIVER: 'resend', RESEND_API_KEY: '' }), /RESEND_API_KEY/);
+  });
+
   it('defaults the audit and balance settings and never trusts a proxy', () => {
     const config = configFor();
 

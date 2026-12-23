@@ -26,7 +26,7 @@ const schema = Joi.object({
   MAIL_ACCENT_COLOR: GenericValidation.hexColor('#2563eb'),
   MAIL_BADGE_TEXT: GenericValidation.text('SV'),
   RESEND_API_URL: GenericValidation.text('https://api.resend.com/emails'),
-  RESEND_API_KEY: Joi.string().trim().when('MAIL_DRIVER', { is: 'resend', then: Joi.required(), otherwise: Joi.optional() }),
+  RESEND_API_KEY: Joi.string().trim().empty('').when('MAIL_DRIVER', { is: 'resend', then: Joi.required(), otherwise: Joi.optional() }),
   FRONTEND_URL: GenericValidation.text('http://localhost:5173'),
   PUBLIC_API_URL: GenericValidation.text('http://localhost:3000'),
   PASSWORD_RESET_PATH: GenericValidation.text('/restablecer-contrasena'),
@@ -48,7 +48,7 @@ const schema = Joi.object({
   MAX_RESET_REQUESTS_PER_EMAIL: GenericValidation.positive(3),
   MAX_RESET_REQUESTS_PER_IP: GenericValidation.positive(10),
   RESET_REQUESTS_WINDOW_MINUTES: GenericValidation.positive(60),
-  API_DOCS_ENABLED: Joi.boolean().when('NODE_ENV', {
+  API_DOCS_ENABLED: Joi.boolean().empty('').when('NODE_ENV', {
     is: 'production',
     then: Joi.boolean().default(false),
     otherwise: Joi.boolean().default(true),

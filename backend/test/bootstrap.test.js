@@ -51,11 +51,11 @@ describe('Bootstrap de datos base', () => {
       const inserted = await loadBaseData(trx, { employeesFile });
 
       assert.deepEqual(inserted, {
-        company: 1,
-        branches: 3,
+        company: 2,
+        branches: 6,
         shifts: 2,
         shift_schedules: 14,
-        departments: 2,
+        departments: 7,
         vacation_accrual_rules: 11,
         reasons: 8,
         employees: 2,
@@ -123,8 +123,49 @@ describe('Bootstrap de datos base', () => {
 
       assert.equal(inserted.employees, 0);
       assert.equal(inserted.vacation_entitlements, 0);
-      assert.equal(inserted.company, 1);
+      assert.equal(inserted.company, 2);
     }));
+
+  it('asigna a los empleados de THH el departamento y la sucursal de su código', () =>
+    inEmptyDatabase(async (trx) => {
+      const thh = path.join(directory, 'thh.json');
+      fs.writeFileSync(
+        thh,
+        JSON.stringify([
+          { employee_number: '5001', employee_name: 'Ana Oficina', branch: 'THH Hidalgo', department: 'THH_HGO_OFI', start_date: '2020-01-15', birth_date: '1990-03-02' },
+          { employee_number: '5002', employee_name: 'Luis Operativo', branch: 'THH Puebla', department: 'THH_PUE_OPE', start_date: '2018-06-01', birth_date: '1985-11-20' },
+          { employee_number: '5003', employee_name: 'Eva Aguascalientes', branch: 'THH Aguascalientes', department: 'THH_AGS_OPE', start_date: '2019-02-01', birth_date: '1991-04-05' },
+        ])
+      );
+
+      await loadBaseData(trx, { employeesFile: thh });
+
+      const rows = await trx('employees as e')
+        .join('departments as d', 'd.department_id', 'e.department_id')
+        .join('branches as b', 'b.branch_id', 'd.branch_id')
+        .join('company as c', 'c.company_id', 'b.company_id')
+        .orderBy('e.employee_number')
+        .select('e.employee_number', 'd.department_name', 'b.code as branch_code', 'c.folio', 'e.company_id');
+      const thhCompany = await trx('company').where('folio', 'THH').first('company_id');
+      assert.deepEqual(
+        rows.map(({ employee_number, department_name, branch_code, folio }) => [employee_number, department_name, branch_code, folio]),
+        [
+          ['5001', 'Oficina', 'THH_HGO', 'THH'],
+          ['5002', 'Operativo', 'THH_PUE', 'THH'],
+          ['5003', 'Operativo', 'THH_AGS', 'THH'],
+        ]
+      );
+      assert.ok(rows.every((row) => row.company_id === thhCompany.company_id));
+    }));
+
+  it('rechaza un empleado con departamento desconocido y no deja nada a medias', async () => {
+    const invalid = path.join(directory, 'invalid-department.json');
+    fs.writeFileSync(invalid, JSON.stringify([{ ...EMPLOYEES[0], branch: 'THH Hidalgo', department: 'THH_HGO_XXX' }]));
+
+    await inEmptyDatabase(async (trx) => {
+      await assert.rejects(loadBaseData(trx, { employeesFile: invalid }), /unknown department: THH_HGO_XXX/);
+    });
+  });
 
   it('rechaza un empleado con sede desconocida y no deja nada a medias', async () => {
     const invalid = path.join(directory, 'invalid.json');

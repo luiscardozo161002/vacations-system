@@ -28,6 +28,12 @@ export interface CalendarRange {
   to: string;
 }
 
+export interface CalendarQuery extends CalendarRange {
+  company_id?: number;
+  branch_id?: number;
+  department_id?: number;
+}
+
 export interface Calendar extends CalendarRange {
   holidays: Holiday[];
   absences: CalendarAbsence[];
@@ -38,7 +44,7 @@ export class CalendarResource extends ApiResource {
     super(http, '/calendar');
   }
 
-  get(range: CalendarRange, options: CallOptions = {}): Promise<Calendar> {
-    return this.http.request<Calendar>(this.path, { query: range, signal: options.signal });
+  get(query: CalendarQuery, options: CallOptions = {}): Promise<Calendar> {
+    return this.http.request<Calendar>(this.path, { query, signal: options.signal });
   }
 }

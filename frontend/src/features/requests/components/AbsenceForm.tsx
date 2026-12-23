@@ -85,7 +85,8 @@ const toPreviewInput = (
 
 export function AbsenceForm({ title, submitLabel, reasons, employee, employees = [], notice, onClose, onSaved }: AbsenceFormProps) {
   const vacation = reasons.find((reason) => reason.affects_vacation_balance);
-  const fixedEmployee = notice ? { employee_id: notice.employee_id, employee_name: notice.employee_name ?? '' } : employee;
+  const fixedEmployee =
+    notice && employees.length === 0 ? { employee_id: notice.employee_id, employee_name: notice.employee_name ?? '' } : employee;
   const [form, setForm] = useState<FormState>(() =>
     notice
       ? initialState(notice)
@@ -151,7 +152,7 @@ export function AbsenceForm({ title, submitLabel, reasons, employee, employees =
     }
 
     submit(async () => {
-      const { employee_id: _employee, ignore_notice_id: _ignored, ...changes } = input;
+      const { ignore_notice_id: _ignored, ...changes } = input;
       const remarks = form.remarks.trim() || null;
       if (notice) await sdk.notices.update(notice.notice_id, { ...changes, remarks });
       else await sdk.notices.create({ ...input, remarks });
