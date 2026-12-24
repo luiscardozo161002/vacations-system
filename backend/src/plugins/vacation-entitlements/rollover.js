@@ -1,8 +1,9 @@
 const db = require('../../db');
 const config = require('../../config');
 const DataScope = require('../../lib/data-scope');
-const { currentPeriod } = require('../../lib/periods');
-const { describe: describeTime } = require('../../lib/balance');
+const { addDays, currentPeriod } = require('../../lib/periods');
+const employeeDetails = require('../../lib/employee-details');
+const { describe: describeTime, splitHours, toTotalHours } = require('../../lib/balance');
 const entitlements = require('./service');
 const expirationReminder = require('./expiration-reminder');
 const openingNotice = require('./opening-notice');
@@ -18,14 +19,18 @@ class VacationRollover {
     return (await db.first(db.raw("to_char(CURRENT_DATE, 'YYYY-MM-DD') AS today"))).today;
   }
 
-  findRule(years, year) {
-    return db('vacation_accrual_rules')
-      .where('status', 'active')
-      .where('years_from', '<=', years)
-      .where((upper) => upper.whereNull('years_to').orWhere('years_to', '>=', years))
-      .where('effective_year', '<=', year)
-      .orderBy('effective_year', 'desc')
-      .first('rule_id', 'vacation_days');
+  async advancedDaysUsed(employeeId, periodStart, newTotalDays) {
+    const previous = await db('vacation_entitlements')
+      .where({ employee_id: employeeId, period_end: addDays(periodStart, -1) })
+      .where('advanced_days', '>', 0)
+      .first('total_days', 'advanced_days', 'used_days', 'used_hours');
+    if (!previous) return { days: 0, hours: 0 };
+
+    const { daily_hours: dailyHours } = (await employeeDetails.find([employeeId])).get(employeeId);
+    const usedBeyondOwnDays =
+      toTotalHours(previous.used_days, previous.used_hours, dailyHours) - (previous.total_days - previous.advanced_days) * dailyHours;
+    const carried = Math.min(Math.max(0, usedBeyondOwnDays), previous.advanced_days * dailyHours, newTotalDays * dailyHours);
+    return splitHours(carried, dailyHours);
   }
 
   cancelOldPendingRequests(employeeId, periodStart) {
@@ -43,9 +48,10 @@ class VacationRollover {
       .first('entitlement_id');
     if (existing) return { entitlementId: existing.entitlement_id, created: false };
 
-    const rule = await this.findRule(period.yearsOfService, year);
+    const rule = await this.entitlements.repository.findRule(period.yearsOfService, year);
     if (!rule) return { skipped: `No hay regla para ${period.yearsOfService} años de antigüedad` };
 
+    const advanced = await this.advancedDaysUsed(employee.employee_id, period.start, rule.vacation_days);
     const [row] = await db('vacation_entitlements')
       .insert({
         employee_id: employee.employee_id,
@@ -53,8 +59,8 @@ class VacationRollover {
         years_of_service: period.yearsOfService,
         rule_id: rule.rule_id,
         total_days: rule.vacation_days,
-        used_days: 0,
-        used_hours: 0,
+        used_days: advanced.days,
+        used_hours: advanced.hours,
         period_start: period.start,
         period_end: period.end,
       })

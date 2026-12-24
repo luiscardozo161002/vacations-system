@@ -5,9 +5,16 @@ import { nextWeekday } from '../../../utils/calendar';
 import { todayIso } from '../../../utils/format';
 import { AbsenceForm } from './AbsenceForm';
 
-const { preview, create, update } = vi.hoisted(() => ({ preview: vi.fn(), create: vi.fn(), update: vi.fn() }));
+const { preview, create, update, advance, allowed } = vi.hoisted(() => ({
+  preview: vi.fn(),
+  create: vi.fn(),
+  update: vi.fn(),
+  advance: vi.fn(),
+  allowed: new Set<string>(),
+}));
 
-vi.mock('../../../services/sdk', () => ({ sdk: { notices: { preview, create, update } } }));
+vi.mock('../../../services/sdk', () => ({ sdk: { notices: { preview, create, update }, vacationEntitlements: { advance } } }));
+vi.mock('../../../contexts/auth-context', () => ({ useAuth: () => ({ can: (permission: string) => allowed.has(permission) }) }));
 
 const vacation: Reason = {
   reason_id: 1,
@@ -28,6 +35,7 @@ const withoutBalance: NoticePreview = {
     period_start: '2026-03-01',
     period_end: '2027-02-28',
     total_days: 12,
+    advanced_days: 0,
     used: { days: 10, hours: 0 },
     available: { days: 2, hours: 0 },
     remaining: { days: -3, hours: 0 },
@@ -53,7 +61,57 @@ const renderForm = () => {
 describe('Solicitud por horas', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    allowed.clear();
     preview.mockResolvedValue({ ...withoutBalance, error: null });
+  });
+
+  it('con saldo insuficiente y permiso ofrece adelantar los días del siguiente periodo y vuelve a calcular', async () => {
+    allowed.add('balances:advance');
+    preview.mockResolvedValueOnce(withoutBalance).mockResolvedValue({ ...withoutBalance, error: null });
+    advance.mockResolvedValue({ advanced_days: 15 });
+    renderForm();
+
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Tomar los días del siguiente periodo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Adelantar días' }));
+
+    await waitFor(() => expect(advance).toHaveBeenCalledWith(3));
+    await waitFor(() => expect(preview).toHaveBeenCalledTimes(2));
+  });
+
+  it('cancelar la confirmación no adelanta nada', async () => {
+    allowed.add('balances:advance');
+    preview.mockResolvedValue(withoutBalance);
+    renderForm();
+
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Tomar los días del siguiente periodo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+
+    expect(advance).not.toHaveBeenCalled();
+  });
+
+  it('sin el permiso no ofrece adelantar días', async () => {
+    preview.mockResolvedValue(withoutBalance);
+    renderForm();
+
+    await screen.findByText(/excede los días de vacaciones disponibles/);
+    expect(screen.queryByRole('checkbox', { name: 'Tomar los días del siguiente periodo' })).toBeNull();
+  });
+
+  it('si los días ya se habilitaron no vuelve a mostrar el checkbox', async () => {
+    allowed.add('balances:advance');
+    preview.mockResolvedValue({ ...withoutBalance, balance: { ...withoutBalance.balance!, advanced_days: 15 } });
+    renderForm();
+
+    await screen.findByText(/excede los días de vacaciones disponibles/);
+    expect(screen.queryByRole('checkbox', { name: 'Tomar los días del siguiente periodo' })).toBeNull();
+  });
+
+  it('con saldo suficiente tampoco muestra el checkbox', async () => {
+    allowed.add('balances:advance');
+    renderForm();
+
+    await waitFor(() => expect(preview).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('checkbox', { name: 'Tomar los días del siguiente periodo' })).toBeNull();
   });
 
   it('por omisión pide el día de hoy, o el siguiente laborable, con el sábado sin habilitar', async () => {

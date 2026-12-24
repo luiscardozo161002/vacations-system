@@ -28,8 +28,9 @@ import { AbsenceDetail } from '../features/requests/components/AbsenceDetail';
 import { IconButton } from '../components/atoms/IconButton';
 import { Button } from '../components/atoms/Button';
 import { RowActions, Toolbar } from '../components/molecules/Toolbar';
+import { periodOptions, periodParams } from '../features/requests/period-filter';
 
-const FILTERS = { q: '', estado: '', motivo: '', ...ORG_FILTERS };
+const FILTERS = { q: '', estado: '', motivo: '', periodo: '', ...ORG_FILTERS };
 
 const STATUS_OPTIONS = [
   { value: '', label: 'Todos los estados' },
@@ -59,6 +60,7 @@ export function NoticesPage() {
       status: filters.estado ? (filters.estado as NoticeStatus) : undefined,
       reason_id: filters.motivo ? Number(filters.motivo) : undefined,
       search: filters.q || undefined,
+      ...periodParams(filters.periodo),
       ...orgParams(filters),
       sort: '-request_date',
     }),
@@ -132,6 +134,7 @@ export function NoticesPage() {
         )}
         <Select compact aria-label="Estado" value={filters.estado} onChange={(estado) => setFilter({ estado })} options={STATUS_OPTIONS} />
         <Select compact aria-label="Motivo" value={filters.motivo} onChange={(motivo) => setFilter({ motivo })} options={reasonOptions} />
+        <Select compact aria-label="Periodo" value={filters.periodo} onChange={(periodo) => setFilter({ periodo })} options={periodOptions()} />
         {canRegister && <OrgFilters idPrefix="not" filters={filters} setFilter={setFilter} />}
         <ClearFilters active={active} onClear={clear} />
         {canRegister && (

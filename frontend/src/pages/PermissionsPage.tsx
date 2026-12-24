@@ -31,6 +31,7 @@ const MODULES = [
   { code: 'calendar:view', label: 'Calendarios' },
   { code: 'balances:view', label: 'Días' },
   { code: 'balances:update', label: 'Editar días', special: 'Ajustar días usados o disponibles' },
+  { code: 'balances:advance', label: 'Adelantar días', special: 'Abrir los días del siguiente periodo' },
   { code: 'rules:view', label: 'Reglas de acumulación' },
   { code: 'shifts:view', label: 'Turnos' },
   { code: 'users:view', label: 'Usuarios' },

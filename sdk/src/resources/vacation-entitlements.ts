@@ -11,6 +11,7 @@ export interface VacationEntitlement {
   years_of_service: number;
   rule_id: number;
   total_days: number;
+  advanced_days: number;
   used_days: number;
   used_hours: number;
   status: RecordStatus;
@@ -60,6 +61,10 @@ export class VacationEntitlementsResource extends CrudResource<
 > {
   constructor(http: HttpClient) {
     super(http, '/vacation-entitlements');
+  }
+
+  advance(entitlementId: number): Promise<VacationEntitlement> {
+    return this.http.request<VacationEntitlement>(`${this.path}/${entitlementId}/advance`, { method: 'POST' });
   }
 
   generate(date?: string): Promise<RolloverSummary> {

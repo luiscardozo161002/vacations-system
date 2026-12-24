@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { VacationEntitlement } from '@vacations/sdk';
 import { sdk } from '../../../services/sdk';
 import { useFormSubmit } from '../../../hooks/use-form-submit';
-import { formatDate } from '../../../utils/format';
+import { formatDate, formatDays } from '../../../utils/format';
 import { FormDrawer } from '../../../components/organisms/FormDrawer';
 import { TextField } from '../../../components/molecules/FormField';
 import { KeyValue, KeyValueGrid } from '../../../components/molecules/KeyValue';
@@ -83,7 +83,7 @@ export function BalanceForm({ balance, onClose, onSaved }: BalanceFormProps) {
       <KeyValueGrid className="mb-4">
         <KeyValue label="Trabajador">{balance.employee_name}</KeyValue>
         <KeyValue label="Periodo">{`${formatDate(balance.period_start)} – ${formatDate(balance.period_end)}`}</KeyValue>
-        <KeyValue label="Otorgados">{`${balance.total_days} días`}</KeyValue>
+        <KeyValue label="Otorgados">{formatDays(balance.total_days - balance.advanced_days)}</KeyValue>
         <KeyValue label="Turno">{`${dailyHours} h por día`}</KeyValue>
       </KeyValueGrid>
       <div className="grid grid-cols-2 gap-3">

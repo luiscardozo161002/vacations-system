@@ -203,6 +203,8 @@ export function AbsenceDetail({ notice, user, can, onClose, onChanged, onEdit }:
             </p>
             <BalanceBadges
               total={balance.total_days}
+              advanced={balance.advanced_days}
+              periodEnd={balance.period_end}
               used={{ days: balance.used_days, hours: balance.used_hours }}
               available={balance.available}
             />

@@ -23,7 +23,14 @@ export const toIso = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth(
 
 export const parseIso = (iso: string) => new Date(`${iso}T00:00:00`);
 
-export const monthOf = (iso: string) => iso.slice(0, 7);
+export const nextPeriod = (periodEnd: string) => {
+  const start = parseIso(periodEnd);
+  start.setDate(start.getDate() + 1);
+  const end = new Date(start.getFullYear() + 1, start.getMonth(), start.getDate() - 1);
+  return { start: toIso(start), end: toIso(end) };
+};
+
+export const monthOf =(iso: string) => iso.slice(0, 7);
 
 export const shiftMonth = (month: string, delta: number) => {
   const [year, number] = month.split('-').map(Number);

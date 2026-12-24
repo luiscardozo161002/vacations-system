@@ -190,6 +190,7 @@ class NoticeBalance {
       period_start: entitlement.period_start,
       period_end: entitlement.period_end,
       total_days: entitlement.total_days,
+      advanced_days: entitlement.advanced_days,
       used: { days: entitlement.used_days, hours: Number(entitlement.used_hours) },
       available: splitHours(available, dailyHours),
       remaining: splitHours(Math.max(0, available - requested), dailyHours),
