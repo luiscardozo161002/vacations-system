@@ -82,6 +82,7 @@ export interface NoticePreview {
     period_start: string;
     period_end: string;
     total_days: number;
+    advanced_days: number;
     used: DaysAndHours;
     available: DaysAndHours;
     remaining: DaysAndHours;

@@ -3,10 +3,13 @@ import type { Employee, Notice, NoticePreview, PreviewNoticeInput, Reason } from
 import { sdk } from '../../../services/sdk';
 import { getErrorMessage } from '../../../utils/get-error-message';
 import { useFormSubmit } from '../../../hooks/use-form-submit';
+import { useToast } from '../../../hooks/use-toast';
+import { useAuth } from '../../../contexts/auth-context';
 import { todayIso } from '../../../utils/format';
 import { nextWeekday } from '../../../utils/calendar';
 import { fitsWithin, firstFreeHour, overlapsAny, type TimeRange } from '../../../utils/time';
 import { FormDrawer } from '../../../components/organisms/FormDrawer';
+import { ConfirmDialog } from '../../../components/organisms/Dialog';
 import { Input, Textarea } from '../../../components/atoms/Input';
 import { SearchSelect } from '../../../components/molecules/SearchSelect';
 import { CheckboxRow } from '../../../components/molecules/CheckboxRow';
@@ -99,7 +102,11 @@ export function AbsenceForm({ title, submitLabel, reasons, employee, employees =
           remarks: '',
         },
   );  const [preview, setPreview] = useState<NoticePreview | null>(null);
+  const [confirmingAdvance, setConfirmingAdvance] = useState(false);
+  const [previewVersion, setPreviewVersion] = useState(0);
   const { submitting, error, setError, submit } = useFormSubmit();
+  const { can } = useAuth();
+  const showToast = useToast();
 
   const employeeOptions = useMemo(
     () =>
@@ -136,7 +143,7 @@ export function AbsenceForm({ title, submitLabel, reasons, employee, employees =
       clearTimeout(timer);
       controller.abort();
     };
-  }, [inputKey, setError]);
+  }, [inputKey, previewVersion, setError]);
 
   const setValue = <Field extends keyof FormState>(field: Field, value: FormState[Field]) =>
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -158,6 +165,21 @@ export function AbsenceForm({ title, submitLabel, reasons, employee, employees =
       else await sdk.notices.create({ ...input, remarks });
       onSaved();
     });
+  };
+
+  const workerName =
+    employeeOptions.find((option) => option.value === form.employee_id)?.label.split(' · ')[1] ?? fixedEmployee?.employee_name;
+
+  const advanceDays = async () => {
+    setConfirmingAdvance(false);
+    if (!preview?.balance) return;
+    try {
+      const { advanced_days: days } = await sdk.vacationEntitlements.advance(preview.balance.entitlement_id);
+      showToast(`Se adelantaron ${days} días del siguiente periodo.`);
+      setPreviewVersion((version) => version + 1);
+    } catch (err) {
+      setError(getErrorMessage(err));
+    }
   };
 
   const changePartial = (partial: boolean) =>
@@ -241,6 +263,7 @@ export function AbsenceForm({ title, submitLabel, reasons, employee, employees =
         preview={input ? preview : null}
         verb={fixedEmployee && !notice ? 'Vas a tomar' : 'Va a tomar'}
         placeholder="Selecciona trabajador, motivo y fechas para ver el cálculo."
+        onAdvance={can('balances:advance') ? () => setConfirmingAdvance(true) : undefined}
       />
       <FormField label="Observaciones" htmlFor="af-remarks">
         <Textarea
@@ -251,6 +274,20 @@ export function AbsenceForm({ title, submitLabel, reasons, employee, employees =
           onChange={(e) => setValue('remarks', e.target.value)}
         />
       </FormField>
+      {confirmingAdvance && (
+        <ConfirmDialog
+          title="Adelantar días del siguiente periodo"
+          message={
+            <>
+              Se abrirán por adelantado los días del siguiente periodo de <strong>{workerName}</strong>. Al llegar su aniversario,
+              ese periodo empezará con los días adelantados que ya haya usado descontados. ¿Confirmas?
+            </>
+          }
+          confirmLabel="Adelantar días"
+          onConfirm={advanceDays}
+          onCancel={() => setConfirmingAdvance(false)}
+        />
+      )}
     </FormDrawer>
   );
 }

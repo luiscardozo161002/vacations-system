@@ -17,7 +17,7 @@ export const todayIso = (offsetDays = 0): string => {
 
 export const formatDays = (days: number): string => `${days} día${days === 1 ? '' : 's'}`;
 
-export const formatHours = (hours: number): string => `${hours} hora${hours === 1 ? '' : 's'}`;
+export const formatHours =(hours: number): string => `${hours} hora${hours === 1 ? '' : 's'}`;
 
 export const formatDaysHours = (days: number, hours: number): string => {
   const parts = [];

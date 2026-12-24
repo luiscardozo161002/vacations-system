@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router';
 import { sdk } from '../../../services/sdk';
 import { useApiQuery } from '../../../hooks/use-api-query';
-import { formatAbsenceRange, formatDate, formatDaysHours } from '../../../utils/format';
+import { formatAbsenceRange, formatDate, formatDays, formatDaysHours } from '../../../utils/format';
 import { EmptyState } from '../../../components/atoms/EmptyState';
 import { Icon } from '../../../components/atoms/Icon';
 import { PageHeader } from '../../../components/molecules/PageHeader';
@@ -67,7 +67,7 @@ export function EmployeeDashboard() {
             </CardTitle>
           </CardHeader>
           <KeyValueGrid className="mb-3">
-            <KeyValue label="Otorgados">{balance.total_days} días</KeyValue>
+            <KeyValue label="Otorgados">{formatDays(balance.total_days - balance.advanced_days)}</KeyValue>
             <KeyValue label="Usados">{formatDaysHours(balance.used_days, balance.used_hours)}</KeyValue>
             <KeyValue label="Disponibles">{formatDaysHours(balance.available.days, balance.available.hours)}</KeyValue>
           </KeyValueGrid>

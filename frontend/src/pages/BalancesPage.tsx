@@ -4,7 +4,7 @@ import { sdk } from '../services/sdk';
 import { config } from '../config';
 import { usePageFilters } from '../hooks/use-page-filters';
 import { usePagedList } from '../hooks/use-paged-list';
-import { formatDate, formatDaysHours } from '../utils/format';
+import { formatDate, formatDays, formatDaysHours } from '../utils/format';
 import { DataTable, type Column } from '../components/organisms/DataTable';
 import { Icon } from '../components/atoms/Icon';
 import { PageHeader } from '../components/molecules/PageHeader';
@@ -28,7 +28,7 @@ const buildColumns = (onAdjust?: (balance: VacationEntitlement) => void): Column
   { header: 'Trabajador', render: (balance) => <PersonCell name={balance.employee_name} /> },
   { header: 'Departamento', render: (balance) => balance.department_name },
   { header: 'Antigüedad', render: (balance) => plural(balance.years_of_service, 'año') },
-  { header: 'Otorgados', render: (balance) => `${balance.total_days} días` },
+  { header: 'Otorgados', render: (balance) => formatDays(balance.total_days - balance.advanced_days) },
   { header: 'Usados', render: (balance) => formatDaysHours(balance.used_days, balance.used_hours) },
   {
     header: 'Disponibles',

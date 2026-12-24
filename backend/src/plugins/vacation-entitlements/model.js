@@ -25,6 +25,7 @@ class VacationEntitlement extends Model {
         total_days: { type: 'integer' },
         used_days: { type: 'integer' },
         used_hours: { type: 'number' },
+        advanced_days: { type: 'integer' },
         period_start: { type: 'string', format: 'date' },
         period_end: { type: 'string', format: 'date' },
         generated_at: { type: 'string' },

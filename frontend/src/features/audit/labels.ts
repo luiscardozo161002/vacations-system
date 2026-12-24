@@ -51,6 +51,7 @@ export const EVENT_LABELS: Record<string, string> = {
   SHIFT_SCHEDULE_REPLACED: 'Cambió el horario de un turno',
   PERIODS_GENERATED: 'Generó los periodos de vacaciones',
   BALANCE_ADJUSTED: 'Ajustó los días de vacaciones de un trabajador',
+  BALANCE_ADVANCED: 'Adelantó los días del siguiente periodo de un trabajador',
   RULE_CREATED: 'Creó una regla de acumulación',
   RULE_UPDATED: 'Editó una regla de acumulación',
   RULE_DEACTIVATED: 'Desactivó una regla de acumulación',

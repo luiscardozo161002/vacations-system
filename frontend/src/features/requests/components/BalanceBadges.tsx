@@ -1,8 +1,11 @@
 import type { DaysAndHours } from '@vacations/sdk';
 import { Badge } from '../../../components/atoms/Badge';
+import { nextPeriod } from '../../../utils/calendar';
 
 interface BalanceBadgesProps {
   total: number;
+  advanced?: number;
+  periodEnd?: string;
   used: DaysAndHours;
   available: DaysAndHours;
   remaining?: DaysAndHours | null;
@@ -21,13 +24,21 @@ function Row({ label, value, tone }: { label: string; value: DaysAndHours; tone:
   );
 }
 
-export function BalanceBadges({ total, used, available, remaining }: BalanceBadgesProps) {
+export function BalanceBadges({ total, advanced = 0, periodEnd, used, available, remaining }: BalanceBadgesProps) {
+  const advancedPeriod = advanced > 0 && periodEnd ? nextPeriod(periodEnd) : null;
+
   return (
     <div className="flex flex-col gap-1.5" aria-label="Días de vacaciones">
-      <Row label="Otorgados" value={{ days: total, hours: 0 }} tone="neutral" />
+      <Row label="Otorgados" value={{ days: total - advanced, hours: 0 }} tone="neutral" />
       <Row label="Usados" value={used} tone="warning" />
       <Row label="Disponibles" value={available} tone="success" />
       {remaining && <Row label="Quedarían" value={remaining} tone="neutral" />}
+      {advancedPeriod && (
+        <div className="flex items-center gap-2">
+          <span className="w-24 text-xs text-muted">Tomando de</span>
+          <Badge tone="neutral">Período {advancedPeriod.start.slice(0, 4)}</Badge>
+        </div>
+      )}
     </div>
   );
 }

@@ -33,4 +33,4 @@ const currentPeriod = (startDate, today) => {
 
 const openOrNextPeriod = (startDate, today) => currentPeriod(startDate, today) ?? anniversaryPeriod(startDate, 1);
 
-module.exports = { addDays, currentPeriod, openOrNextPeriod };
+module.exports = { addDays, anniversaryPeriod, currentPeriod, openOrNextPeriod };

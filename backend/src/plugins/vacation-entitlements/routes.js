@@ -9,7 +9,19 @@ const schemas = require('./schemas');
 
 class VacationEntitlementRoutes extends CrudRoutes {
   routes() {
-    return [this.generateRoute(), ...super.routes()];
+    return [this.generateRoute(), this.advanceRoute(), ...super.routes()];
+  }
+
+  advanceRoute() {
+    return this.route({
+      action: 'advance',
+      method: 'POST',
+      path: `${this.itemPath()}/advance`,
+      description: "Advance the days of the worker's next period into the current one",
+      permission: this.permissions.advance,
+      validate: { params: this.schemas.params },
+      handler: (request) => this.service.advance(request.params[this.idParam], this.scope(request)),
+    });
   }
 
   generateRoute() {
@@ -40,8 +52,9 @@ module.exports = new VacationEntitlementRoutes({
     create: 'balances:update',
     update: 'balances:update',
     delete: 'balances:update',
+    advance: 'balances:advance',
   },
   schemas,
   service,
-  audit: { entity: 'vacation_entitlement', events: { generate: 'PERIODS_GENERATED', update: 'BALANCE_ADJUSTED' } },
+  audit: { entity: 'vacation_entitlement', events: { generate: 'PERIODS_GENERATED', update: 'BALANCE_ADJUSTED', advance: 'BALANCE_ADVANCED' } },
 }).plugin();
