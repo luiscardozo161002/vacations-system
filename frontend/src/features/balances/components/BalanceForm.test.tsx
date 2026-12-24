@@ -16,6 +16,7 @@ const balance: VacationEntitlement = {
   years_of_service: 1,
   rule_id: 1,
   total_days: 12,
+  advanced_days: 0,
   used_days: 4,
   used_hours: 0,
   status: 'active',
