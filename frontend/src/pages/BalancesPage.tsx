@@ -5,6 +5,7 @@ import { config } from '../config';
 import { usePageFilters } from '../hooks/use-page-filters';
 import { usePagedList } from '../hooks/use-paged-list';
 import { formatDate, formatDays, formatDaysHours } from '../utils/format';
+import { entitlementShares, type PeriodShare } from '../utils/balance';
 import { DataTable, type Column } from '../components/organisms/DataTable';
 import { Icon } from '../components/atoms/Icon';
 import { PageHeader } from '../components/molecules/PageHeader';
@@ -24,36 +25,45 @@ const FILTERS = { q: '', ...ORG_FILTERS };
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
-const buildColumns = (onAdjust?: (balance: VacationEntitlement) => void): Column<VacationEntitlement>[] => [
-  { header: 'Trabajador', render: (balance) => <PersonCell name={balance.employee_name} /> },
-  { header: 'Departamento', render: (balance) => balance.department_name },
-  { header: 'Antigüedad', render: (balance) => plural(balance.years_of_service, 'año') },
-  { header: 'Otorgados', render: (balance) => formatDays(balance.total_days - balance.advanced_days) },
-  { header: 'Usados', render: (balance) => formatDaysHours(balance.used_days, balance.used_hours) },
+interface BalanceRow {
+  balance: VacationEntitlement;
+  share: PeriodShare;
+}
+
+const toRows = (balances: VacationEntitlement[]): BalanceRow[] =>
+  balances.flatMap((balance) => entitlementShares(balance).map((share) => ({ balance, share })));
+
+const buildColumns = (onAdjust?: (balance: VacationEntitlement) => void): Column<BalanceRow>[] => [
+  { header: 'Trabajador', render: ({ balance }) => <PersonCell name={balance.employee_name} /> },
+  { header: 'Departamento', render: ({ balance }) => balance.department_name },
+  { header: 'Antigüedad', render: ({ balance, share }) => plural(balance.years_of_service + (share.advanced ? 1 : 0), 'año') },
+  { header: 'Otorgados', render: ({ share }) => formatDays(share.granted) },
+  { header: 'Usados', render: ({ share }) => formatDaysHours(share.used.days, share.used.hours) },
   {
     header: 'Disponibles',
-    render: (balance) => (
+    render: ({ balance, share }) => (
       <>
-        {formatDaysHours(balance.available.days, balance.available.hours)}{' '}
+        {formatDaysHours(share.available.days, share.available.hours)}{' '}
         <span className="text-[12.5px] text-muted">(turno de {balance.daily_hours}h)</span>
       </>
     ),
   },
   {
     header: 'Periodo',
-    render: (balance) => `${formatDate(balance.period_start)} – ${formatDate(balance.period_end)}`,
+    render: ({ share }) => `${formatDate(share.start)} – ${formatDate(share.end)}`,
   },
   ...(onAdjust
     ? [
         {
           header: '',
-          render: (balance: VacationEntitlement) => (
-            <RowActions>
-              <IconButton title="Ajustar días" onClick={() => onAdjust(balance)}>
-                <Icon name="edit" />
-              </IconButton>
-            </RowActions>
-          ),
+          render: ({ balance, share }: BalanceRow) =>
+            share.advanced ? null : (
+              <RowActions>
+                <IconButton title="Ajustar días" onClick={() => onAdjust(balance)}>
+                  <Icon name="edit" />
+                </IconButton>
+              </RowActions>
+            ),
         },
       ]
     : []),
@@ -67,6 +77,7 @@ function BalancesTable({ canAdjust }: { canAdjust: boolean }) {
     [page, filters],
   );
   const { data, loading, error } = usePagedList('balances', sdk.vacationEntitlements, params);
+  const rows = useMemo(() => (data ? { ...data, data: toRows(data.data) } : data), [data]);
 
   return (
     <>
@@ -83,8 +94,8 @@ function BalancesTable({ canAdjust }: { canAdjust: boolean }) {
 
       <DataTable
         columns={buildColumns(canAdjust ? form.open : undefined)}
-        data={data}
-        rowKey={(balance) => balance.entitlement_id}
+        data={rows}
+        rowKey={({ balance, share }) => `${balance.entitlement_id}-${share.start}`}
         page={page}
         onPageChange={setPage}
         loading={loading}

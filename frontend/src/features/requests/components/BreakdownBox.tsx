@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { NoticePreview } from '@vacations/sdk';
 import { cva } from 'class-variance-authority';
 import { formatDaysHours } from '../../../utils/format';
+import { previewShares } from '../../../utils/balance';
 import { CheckboxRow } from '../../../components/molecules/CheckboxRow';
 import { BalanceBadges } from './BalanceBadges';
 
@@ -41,11 +42,7 @@ export function BreakdownBox({ preview, verb = 'Vas a tomar', placeholder, onAdv
   const badges = balance && (
     <div className="mt-2 text-fg">
       <BalanceBadges
-        total={balance.total_days}
-        advanced={balance.advanced_days}
-        periodEnd={balance.period_end}
-        used={balance.used}
-        available={balance.available}
+        shares={previewShares(balance, breakdown.daily_hours)}
         remaining={preview.affects_balance ? balance.remaining : null}
       />
     </div>

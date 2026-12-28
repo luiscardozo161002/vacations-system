@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router';
 import { sdk } from '../../../services/sdk';
 import { useApiQuery } from '../../../hooks/use-api-query';
+import { entitlementShares } from '../../../utils/balance';
 import { formatAbsenceRange, formatDate, formatDays, formatDaysHours } from '../../../utils/format';
 import { EmptyState } from '../../../components/atoms/EmptyState';
 import { Icon } from '../../../components/atoms/Icon';
@@ -66,11 +67,16 @@ export function EmployeeDashboard() {
               Mis días de vacaciones - periodo {formatDate(balance.period_start)} – {formatDate(balance.period_end)}
             </CardTitle>
           </CardHeader>
-          <KeyValueGrid className="mb-3">
-            <KeyValue label="Otorgados">{formatDays(balance.total_days - balance.advanced_days)}</KeyValue>
-            <KeyValue label="Usados">{formatDaysHours(balance.used_days, balance.used_hours)}</KeyValue>
-            <KeyValue label="Disponibles">{formatDaysHours(balance.available.days, balance.available.hours)}</KeyValue>
-          </KeyValueGrid>
+          {entitlementShares(balance).map((share, _index, shares) => (
+            <div key={share.start} className="mb-3">
+              {shares.length > 1 && <p className="mb-1.5 text-xs font-semibold text-muted uppercase">Período {share.year}</p>}
+              <KeyValueGrid>
+                <KeyValue label="Otorgados">{formatDays(share.granted)}</KeyValue>
+                <KeyValue label="Usados">{formatDaysHours(share.used.days, share.used.hours)}</KeyValue>
+                <KeyValue label="Disponibles">{formatDaysHours(share.available.days, share.available.hours)}</KeyValue>
+              </KeyValueGrid>
+            </div>
+          ))}
           <ProgressBar percent={usedShare} color="var(--chart-3)" className="mb-4" />
           <Divider />
           <CardTitle className="mt-3.5 mb-2.5">Horas de permisos</CardTitle>

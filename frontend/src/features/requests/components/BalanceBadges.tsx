@@ -1,13 +1,9 @@
 import type { DaysAndHours } from '@vacations/sdk';
 import { Badge } from '../../../components/atoms/Badge';
-import { nextPeriod } from '../../../utils/calendar';
+import type { PeriodShare } from '../../../utils/balance';
 
 interface BalanceBadgesProps {
-  total: number;
-  advanced?: number;
-  periodEnd?: string;
-  used: DaysAndHours;
-  available: DaysAndHours;
+  shares: PeriodShare[];
   remaining?: DaysAndHours | null;
 }
 
@@ -24,21 +20,29 @@ function Row({ label, value, tone }: { label: string; value: DaysAndHours; tone:
   );
 }
 
-export function BalanceBadges({ total, advanced = 0, periodEnd, used, available, remaining }: BalanceBadgesProps) {
-  const advancedPeriod = advanced > 0 && periodEnd ? nextPeriod(periodEnd) : null;
-
+function Share({ share, boxed }: { share: PeriodShare; boxed: boolean }) {
   return (
-    <div className="flex flex-col gap-1.5" aria-label="Días de vacaciones">
-      <Row label="Otorgados" value={{ days: total - advanced, hours: 0 }} tone="neutral" />
-      <Row label="Usados" value={used} tone="warning" />
-      <Row label="Disponibles" value={available} tone="success" />
-      {remaining && <Row label="Quedarían" value={remaining} tone="neutral" />}
-      {advancedPeriod && (
+    <div className={boxed ? 'flex flex-col gap-1.5 rounded-md border border-line p-2.5' : 'flex flex-col gap-1.5'}>
+      {boxed && (
         <div className="flex items-center gap-2">
-          <span className="w-24 text-xs text-muted">Tomando de</span>
-          <Badge tone="neutral">Período {advancedPeriod.start.slice(0, 4)}</Badge>
+          <span className="w-24 text-xs text-muted">Periodo</span>
+          <Badge tone="neutral">Período {share.year}</Badge>
         </div>
       )}
+      <Row label="Otorgados" value={{ days: share.granted, hours: 0 }} tone="neutral" />
+      <Row label="Usados" value={share.used} tone="warning" />
+      <Row label="Disponibles" value={share.available} tone="success" />
+    </div>
+  );
+}
+
+export function BalanceBadges({ shares, remaining }: BalanceBadgesProps) {
+  return (
+    <div className="flex flex-col gap-2" aria-label="Días de vacaciones">
+      {[...shares].reverse().map((share) => (
+        <Share key={share.start} share={share} boxed={shares.length > 1} />
+      ))}
+      {remaining && <Row label="Quedarían" value={remaining} tone="neutral" />}
     </div>
   );
 }

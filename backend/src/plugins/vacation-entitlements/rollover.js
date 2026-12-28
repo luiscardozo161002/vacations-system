@@ -3,7 +3,7 @@ const config = require('../../config');
 const DataScope = require('../../lib/data-scope');
 const { addDays, currentPeriod } = require('../../lib/periods');
 const employeeDetails = require('../../lib/employee-details');
-const { describe: describeTime, splitHours, toTotalHours } = require('../../lib/balance');
+const { EPSILON, describe: describeTime, splitHours, toTotalHours } = require('../../lib/balance');
 const entitlements = require('./service');
 const expirationReminder = require('./expiration-reminder');
 const openingNotice = require('./opening-notice');
@@ -73,10 +73,14 @@ class VacationRollover {
   async remindExpiration(employee, period, entitlementId, date) {
     if (date < period.reminderFrom) return false;
 
-    const { available } = await this.entitlements.findById(entitlementId, SYSTEM_SCOPE);
-    if (available.days === 0 && available.hours === 0) return false;
+    const entitlement = await this.entitlements.findById(entitlementId, SYSTEM_SCOPE);
+    const { daily_hours: dailyHours } = entitlement;
+    const ownHoursLeft =
+      (entitlement.total_days - entitlement.advanced_days) * dailyHours -
+      toTotalHours(entitlement.used_days, entitlement.used_hours, dailyHours);
+    if (ownHoursLeft <= EPSILON) return false;
 
-    return expirationReminder.remind(employee, { left: describeTime(available), end: period.end });
+    return expirationReminder.remind(employee, { left: describeTime(splitHours(ownHoursLeft, dailyHours)), end: period.end });
   }
 
   findActiveEmployees(employeeId) {
