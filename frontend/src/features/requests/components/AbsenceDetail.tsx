@@ -12,6 +12,7 @@ import { Icon } from '../../../components/atoms/Icon';
 import { StatusBadge } from '../../../components/atoms/StatusBadge';
 import { useToast } from '../../../hooks/use-toast';
 import { BreakdownBox } from './BreakdownBox';
+import { entitlementShares } from '../../../utils/balance';
 import { BalanceBadges } from './BalanceBadges';
 import { NoticeRow } from './NoticeRow';
 import { PdfPreview } from './PdfPreview';
@@ -201,13 +202,7 @@ export function AbsenceDetail({ notice, user, can, onClose, onChanged, onEdit }:
             <p className="mt-3 mb-2 text-xs font-semibold text-muted uppercase">
               Días de vacaciones · {formatDate(balance.period_start)} – {formatDate(balance.period_end)}
             </p>
-            <BalanceBadges
-              total={balance.total_days}
-              advanced={balance.advanced_days}
-              periodEnd={balance.period_end}
-              used={{ days: balance.used_days, hours: balance.used_hours }}
-              available={balance.available}
-            />
+            <BalanceBadges shares={entitlementShares(balance)} />
           </>
         )}
         {lastNotice && (

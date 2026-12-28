@@ -22,6 +22,7 @@ const employee = {
 
 const entitlement = {
   total_days: 16,
+  advanced_days: 0,
   used_days: 2,
   used_hours: 3,
   daily_hours: 8,

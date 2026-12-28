@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const createServer = require('../src/server');
 const db = require('../src/db');
 const rollover = require('../src/plugins/vacation-entitlements/rollover');
+const expirationReminder = require('../src/plugins/vacation-entitlements/expiration-reminder');
 const { addDays, anniversaryPeriod } = require('../src/lib/periods');
 
 const PASSWORD = 'Vacaciones2026!';
@@ -119,6 +120,42 @@ describe('Adelanto de días del siguiente periodo', () => {
 
     assert.equal(res.statusCode, 409);
     assert.equal(res.result.error.code, 'ALREADY_ADVANCED');
+  });
+
+  describe('aviso de vacaciones por vencer', () => {
+    const period = { reminderFrom: '2000-01-01', end: '2999-01-01' };
+    let sent;
+    let original;
+
+    before(() => {
+      original = expirationReminder.remind;
+      expirationReminder.remind = async (_employee, reminder) => {
+        sent = reminder;
+        return true;
+      };
+    });
+
+    after(() => {
+      expirationReminder.remind = original;
+    });
+
+    const remind = async (usedDays) => {
+      sent = null;
+      const current = await entitlementOf(EMPLOYEE);
+      await db('vacation_entitlements').where('entitlement_id', current.entitlement_id).update({ used_days: usedDays, used_hours: 0 });
+      await rollover.remindExpiration({ employee_id: EMPLOYEE }, period, current.entitlement_id, '2026-12-28');
+      return sent;
+    };
+
+    it('solo avisa los días del propio periodo, no los adelantados', async () => {
+      const reminder = await remind(OWN_DAYS - 2);
+
+      assert.equal(reminder.left, '2 días');
+    });
+
+    it('si ya usó sus días y solo quedan adelantados no avisa que vencen', async () => {
+      assert.equal(await remind(OWN_DAYS + 3), null);
+    });
   });
 
   it('al abrir el siguiente periodo se descuentan los días adelantados que ya se usaron', async () => {

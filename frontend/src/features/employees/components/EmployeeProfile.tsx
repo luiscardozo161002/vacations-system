@@ -19,6 +19,7 @@ import { Button } from '../../../components/atoms/Button';
 import { KeyValue, KeyValueGrid } from '../../../components/molecules/KeyValue';
 import { Avatar } from '../../../components/atoms/Avatar';
 import { Divider } from '../../../components/atoms/Divider';
+import { entitlementShares } from '../../../utils/balance';
 import { BalanceBadges } from '../../requests/components/BalanceBadges';
 import { NoticeRow } from '../../requests/components/NoticeRow';
 import { ProgressBar } from '../../../components/atoms/ProgressBar';
@@ -164,13 +165,7 @@ export function EmployeeProfile({ employee, departmentName, shiftName, onClose }
         </CardTitle>
         {balance ? (
           <>
-            <BalanceBadges
-              total={balance.total_days}
-              advanced={balance.advanced_days}
-              periodEnd={balance.period_end}
-              used={{ days: balance.used_days, hours: balance.used_hours }}
-              available={balance.available}
-            />
+            <BalanceBadges shares={entitlementShares(balance)} />
             <ProgressBar
               percent={balance.total_days ? ((balance.used_days + balance.used_hours / balance.daily_hours) / balance.total_days) * 100 : 0}
               className="mt-2.5"
