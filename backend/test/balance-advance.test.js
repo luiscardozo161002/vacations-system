@@ -6,6 +6,7 @@ const createServer = require('../src/server');
 const db = require('../src/db');
 const rollover = require('../src/plugins/vacation-entitlements/rollover');
 const expirationReminder = require('../src/plugins/vacation-entitlements/expiration-reminder');
+const clearNotifications = require('../src/db/migrations/20261228090000_clear_advanced_expiring_notifications');
 const { addDays, anniversaryPeriod } = require('../src/lib/periods');
 
 const PASSWORD = 'Vacaciones2026!';
@@ -156,6 +157,25 @@ describe('Adelanto de días del siguiente periodo', () => {
     it('si ya usó sus días y solo quedan adelantados no avisa que vencen', async () => {
       assert.equal(await remind(OWN_DAYS + 3), null);
     });
+  });
+
+  it('la migración borra los avisos de vencimiento de quien ya usó sus días y solo conserva los de los demás', async () => {
+    await db('vacation_entitlements').where('entitlement_id', entitlement.entitlement_id).update({ used_days: OWN_DAYS + 3, used_hours: 0 });
+    const current = await entitlementOf(EMPLOYEE);
+    const other = await entitlementOf(OTHER_BRANCH_EMPLOYEE);
+    const worker = await db('users').where('employee_id', EMPLOYEE).first('user_id');
+    const reviewer = await db('users').where('email', 'r.jimenez@jo.com.mx').first('user_id');
+    const notification = (user_id, kind, reference) => ({ user_id, kind, reference, title: 'Vence', body: 'Vence' });
+    await db('notifications').insert([
+      notification(worker.user_id, 'period_expiring', current.period_end),
+      notification(reviewer.user_id, 'team_period_expiring', `${EMPLOYEE}:${current.period_end}`),
+      notification(reviewer.user_id, 'team_period_expiring', `${OTHER_BRANCH_EMPLOYEE}:${other.period_end}`),
+    ]);
+
+    await clearNotifications.up(db);
+    const left = await db('notifications').whereIn('kind', ['period_expiring', 'team_period_expiring']).pluck('reference');
+
+    assert.deepEqual(left, [`${OTHER_BRANCH_EMPLOYEE}:${other.period_end}`]);
   });
 
   it('al abrir el siguiente periodo se descuentan los días adelantados que ya se usaron', async () => {
