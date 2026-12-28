@@ -33,8 +33,7 @@ describe('Días de vacaciones', () => {
     const shares = periodShares({ ...balance, total: 52, advanced: 26, used: { days: 31, hours: 0 } });
     render(<BalanceBadges shares={shares} />);
 
-    expect(screen.getByText('Período 2026')).toBeTruthy();
-    expect(screen.getByText('Período 2027')).toBeTruthy();
+    expect(screen.getAllByText(/^Período/).map((badge) => badge.textContent)).toEqual(['Período 2027', 'Período 2026']);
     expect(screen.getByText('21 días')).toBeTruthy();
   });
 
